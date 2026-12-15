@@ -4,6 +4,7 @@ import { S, saveSettings, exportData, importData, wipeAll, exById, workoutStats 
 import { Store } from '../store.js';
 import { ico, openSheet, refreshSheet, closeSheet, toast, ask, saveFile, confirmDanger } from '../ui.js';
 import { esc, fmtClock, num, dateStr, fmtTime, LB } from '../util.js';
+import { canWakeLock } from './workout.js';
 
 export const APP_VERSION = '1.0';
 
@@ -43,7 +44,7 @@ function body() {
       ${sw('autoRest', st.autoRest, 'Descanso automático', 'Empieza al marcar una serie')}
       ${sw('sound', st.sound, 'Sonido al acabar el descanso')}
       ${sw('vibrate', st.vibrate, 'Vibración')}
-      ${sw('wakeLock', st.wakeLock, 'Pantalla siempre encendida', 'Mientras haya un entreno en curso')}
+      ${canWakeLock() ? sw('wakeLock', st.wakeLock, 'Pantalla siempre encendida', 'Mientras haya un entreno en curso') : ''}
       ${stepper('goal', st.goal, 'Objetivo semanal', st.goal === 1 ? 'entreno por semana' : 'entrenos por semana')}
       ${stepper('step', `${num(st.step, 2)} ${st.unit}`, 'Incremento de peso', 'Para calentamientos y sugerencias')}
     </section>

@@ -234,7 +234,7 @@ A['ex-open'] ||= (el) => openExercise(el.dataset.id);
 A['wk-open'] ||= (el) => openWorkout(el.dataset.id);
 
 // Service worker (solo fuera del visor de Claude)
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });

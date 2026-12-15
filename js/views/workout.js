@@ -53,9 +53,19 @@ export async function startWorkout({ name, exercises = [], routineId = null } = 
 
 // Mantener la pantalla encendida durante el entreno
 let wakeLock = null;
+// ¿Puede esta página mantener la pantalla encendida? (en algunos visores no)
+export const canWakeLock = () => {
+  try {
+    if (!navigator.wakeLock) return false;
+    const p = document.permissionsPolicy || document.featurePolicy;
+    return p?.allowsFeature ? p.allowsFeature('screen-wake-lock') : true;
+  } catch {
+    return false;
+  }
+};
 export async function keepAwake(on) {
   try {
-    if (on && S.current && S.settings.wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+    if (on && S.current && S.settings.wakeLock && canWakeLock() && document.visibilityState === 'visible') {
       if (!wakeLock) {
         wakeLock = await navigator.wakeLock.request('screen');
         wakeLock.addEventListener?.('release', () => (wakeLock = null));
