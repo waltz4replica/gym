@@ -1,0 +1,677 @@
+// Editor de entrenos: entreno en curso, edición de entrenos pasados y selector de ejercicios.
+import { A, I, C, nav, keepFocus } from '../actions.js';
+import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats } from '../state.js';
+import { MUSCLES } from '../exercises.js';
+import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, volTxt, vibrate, audioUnlock } from '../ui.js';
+import { esc, parseNum, parseClock, fromUnit, fmtClock, fmtDur, norm, dateStr, parseDate } from '../util.js';
+
+// Borrador en edición cuando no es el entreno en curso
+let editDraft = null;
+const draft = () => (isOpen('wk') && editDraft ? editDraft : S.current);
+const isLive = () => !editDraft;
+
+const blankSet = (type = 'n') => ({ type, w: null, r: null, t: null, d: null, done: false });
+const newEx = (exId, n = 1, target = '') => ({ k: newId(), exId, note: '', target, sets: Array.from({ length: Math.max(1, n) }, () => blankSet()) });
+
+const partOfDay = (h) => (h < 6 ? 'de madrugada' : h < 12 ? 'de mañana' : h < 15 ? 'de mediodía' : h < 21 ? 'de tarde' : 'de noche');
+
+// ---------------------------------------------------------------- Empezar
+export async function startWorkout({ name, exercises = [], routineId = null } = {}) {
+  if (S.current) {
+    const r = await ask({
+      title: 'Ya tienes un entreno en curso',
+      text: '¿Quieres continuarlo o descartarlo y empezar uno nuevo?',
+      buttons: [
+        { label: 'Continuar el actual', value: 'go', kind: 'primary' },
+        { label: 'Descartar y empezar nuevo', value: 'new', kind: 'danger' },
+        { label: 'Cancelar', value: false },
+      ],
+    });
+    if (r === 'go') return openLive();
+    if (r !== 'new') return;
+  }
+  const now = Date.now();
+  setCurrent({
+    id: newId(),
+    name: name || `Entreno ${partOfDay(new Date(now).getHours())}`,
+    start: now,
+    routineId,
+    notes: '',
+    exercises,
+  });
+  editDraft = null;
+  nav.render();
+  openLive();
+  if (!exercises.length) setTimeout(() => openPicker({ onPick: addExercises }), 250);
+}
+
+export function openLive() {
+  if (!S.current) return;
+  editDraft = null;
+  openSheet({
+    id: 'wk',
+    full: true,
+    cls: 'wk-sheet',
+    title: () => `<span class="wk-live-dot"></span><span class="wk-elapsed">${fmtClock((Date.now() - S.current.start) / 1000)}</span>`,
+    head: () => `<button class="btn primary sm" data-act="wk-finish">Terminar</button>`,
+    body: renderBody,
+    foot: renderFoot,
+    onClose: () => nav.render(),
+  });
+}
+
+// Editar un entreno guardado (o registrar uno pasado si w es null)
+export function openEdit(w) {
+  const now = new Date();
+  if (w) editDraft = JSON.parse(JSON.stringify(w));
+  else {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.max(0, now.getHours() - 1), 0).getTime();
+    editDraft = { id: newId(), name: 'Entreno', start, end: start + 3600000, notes: '', exercises: [], isNew: true };
+  }
+  for (const ex of editDraft.exercises) {
+    ex.k ||= newId();
+    for (const s of ex.sets) s.done = true;
+  }
+  openSheet({
+    id: 'wk',
+    full: true,
+    cls: 'wk-sheet',
+    title: () => (editDraft?.isNew ? 'Registrar entreno' : 'Editar entreno'),
+    head: () => `<button class="btn primary sm" data-act="wk-save-edit">Guardar</button>`,
+    body: renderBody,
+    foot: () => '',
+    onClose: () => {
+      editDraft = null;
+    },
+  });
+}
+
+// ---------------------------------------------------------------- Pintar
+function renderBody() {
+  const d = draft();
+  if (!d) return '';
+  const top = isLive()
+    ? `<p class="wk-meta">Empezado a las ${new Date(d.start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</p>`
+    : (() => {
+        const sd = new Date(d.start);
+        const dur = Math.round(((d.end || d.start) - d.start) / 60000);
+        return `<div class="wk-when">
+          <label>Fecha<input id="wk-date" class="field" type="date" value="${dateStr(sd)}" max="${dateStr(new Date())}" data-ch="wk-when"></label>
+          <label>Hora<input id="wk-time" class="field" type="time" value="${String(sd.getHours()).padStart(2, '0')}:${String(sd.getMinutes()).padStart(2, '0')}" data-ch="wk-when"></label>
+          <label>Minutos<input id="wk-dur" class="field" type="text" inputmode="numeric" value="${dur}" data-ch="wk-when"></label>
+        </div>`;
+      })();
+  return `<div class="wk">
+    <input id="wk-name" class="wk-name" value="${esc(d.name)}" data-in="wk-name" maxlength="60" aria-label="Nombre del entreno" autocomplete="off">
+    ${top}
+    <div class="wk-list">${d.exercises.map((ex, i) => card(d, ex, i)).join('') || `<div class="wk-empty">${ico('dumbbell', 'empty-ico')}<p>Añade tu primer ejercicio para empezar a registrar series.</p></div>`}</div>
+    <button class="btn block soft" data-act="wk-add-ex">${ico('plus')} Añadir ejercicio</button>
+    <label class="wk-notes-l">Notas del entreno<textarea id="wk-notes" class="field" rows="2" data-in="wk-notes" placeholder="Cómo te has sentido, molestias, etc.">${esc(d.notes || '')}</textarea></label>
+    ${
+      isLive()
+        ? `<button class="btn block danger-ghost" data-act="wk-discard">${ico('trash')} Descartar entreno</button>`
+        : editDraft.isNew
+          ? ''
+          : `<button class="btn block danger-ghost" data-act="wk-delete">${ico('trash')} Eliminar entreno</button>`
+    }
+  </div>`;
+}
+
+const COLS = {
+  wr: ['kg', 'Reps'],
+  bw: ['+kg', 'Reps'],
+  time: ['Tiempo', ''],
+  cardio: ['Km', 'Tiempo'],
+};
+const typeLabel = { w: 'C', d: 'D', f: 'F' };
+
+function card(d, ex, idx) {
+  const e = exById(ex.exId);
+  const kind = e.k;
+  const prev = lastSession(ex.exId, d.start, d.id);
+  const cols = COLS[kind].map((c) => (c === 'kg' || c === '+kg' ? c.replace('kg', unit()) : c));
+  let n = 0;
+  const rows = ex.sets
+    .map((s, i) => {
+      if (s.type !== 'w') n++;
+      const label = typeLabel[s.type] || n;
+      const p = prev?.sets[i];
+      const ph = placeholderFor(ex, i, p);
+      const pTxt = p ? setShort(p, kind) : '';
+      const f1 = kind === 'time' ? 't' : kind === 'cardio' ? 'd' : 'w';
+      const f2 = kind === 'time' ? null : kind === 'cardio' ? 't' : 'r';
+      const val = (f, v) => {
+        if (v == null) return '';
+        if (f === 'w') return wInput(v);
+        if (f === 't') return fmtClock(v);
+        return String(v).replace('.', ',');
+      };
+      const inp = (f) =>
+        `<input id="in-${ex.k}-${i}-${f}" class="set-in" type="text" inputmode="${f === 'r' ? 'numeric' : f === 't' ? 'text' : 'decimal'}" value="${esc(val(f, s[f]))}" placeholder="${esc(ph[f] ?? '')}" data-in="set" data-k="${ex.k}" data-i="${i}" data-f="${f}" aria-label="${f === 'w' ? 'Peso' : f === 'r' ? 'Repeticiones' : f === 't' ? 'Tiempo' : 'Distancia'} serie ${i + 1}" autocomplete="off" enterkeyhint="next">`;
+      return `<div class="set-row ${s.done ? 'done' : ''} t-${s.type}" id="row-${ex.k}-${i}">
+        <button class="set-n" data-act="set-type" data-k="${ex.k}" data-i="${i}" aria-label="Tipo de serie">${label}</button>
+        <button class="set-prev" data-act="set-copy" data-k="${ex.k}" data-i="${i}" ${pTxt ? '' : 'disabled'} aria-label="Copiar serie anterior">${esc(pTxt || '—')}</button>
+        <div class="set-f">${inp(f1)}</div>
+        <div class="set-f">${f2 ? inp(f2) : ''}</div>
+        <button class="set-ok" data-act="set-done" data-k="${ex.k}" data-i="${i}" aria-label="Serie hecha" aria-pressed="${s.done ? 'true' : 'false'}">${ico('check')}</button>
+      </div>`;
+    })
+    .join('');
+  const meta = S.exmeta[ex.exId];
+  return `<article class="wk-card" id="wkc-${ex.k}">
+    <header class="wk-card-h">
+      <button class="wk-ex-name" data-act="ex-open" data-id="${esc(ex.exId)}"><strong>${esc(e.n)}</strong><span>${esc(e.m)}${ex.target ? ` · objetivo ${esc(ex.target)}` : ''}</span></button>
+      <button class="icon-btn" data-act="wk-ex-menu" data-k="${ex.k}" aria-label="Opciones del ejercicio">${ico('more')}</button>
+    </header>
+    ${meta?.note ? `<p class="wk-pin">${ico('note')} ${esc(meta.note)}</p>` : ''}
+    ${ex.showNote || ex.note ? `<textarea id="note-${ex.k}" class="field wk-ex-note" rows="1" placeholder="Nota de hoy para este ejercicio" data-in="ex-note" data-k="${ex.k}">${esc(ex.note || '')}</textarea>` : ''}
+    <div class="set-head"><span>Serie</span><span>Anterior</span><span>${esc(cols[0])}</span><span>${esc(cols[1])}</span><span>${ico('check')}</span></div>
+    ${rows}
+    <button class="btn sm ghost add-set" data-act="set-add" data-k="${ex.k}">${ico('plus')} Añadir serie</button>
+  </article>`;
+}
+
+// Valores sugeridos (placeholder): la misma serie de la sesión anterior o la serie previa de hoy
+function placeholderFor(ex, i, p) {
+  const src = p || (i > 0 ? ex.sets[i - 1] : null);
+  const out = {};
+  if (!src) return out;
+  if (src.w != null) out.w = wInput(src.w);
+  if (src.r != null) out.r = String(src.r);
+  if (src.t != null) out.t = fmtClock(src.t);
+  if (src.d != null) out.d = String(src.d).replace('.', ',');
+  return out;
+}
+
+function renderFoot() {
+  return '';
+}
+
+const findEx = (k) => draft()?.exercises.find((x) => x.k === k);
+function paintCard(k) {
+  const d = draft();
+  const idx = d.exercises.findIndex((x) => x.k === k);
+  const el = document.getElementById('wkc-' + k);
+  if (!el || idx < 0) return refreshSheet('wk', 'body');
+  keepFocus(() => {
+    el.outerHTML = card(d, d.exercises[idx], idx);
+  });
+}
+const save = () => {
+  if (isLive()) touchCurrent();
+};
+const repaint = () =>
+  keepFocus(() => {
+    refreshSheet('wk', 'body');
+  });
+
+// ---------------------------------------------------------------- Entradas
+I['wk-name'] = (el) => {
+  const d = draft();
+  d.name = el.value.slice(0, 60);
+  save();
+};
+I['wk-notes'] = (el) => {
+  draft().notes = el.value;
+  save();
+};
+I['ex-note'] = (el) => {
+  const ex = findEx(el.dataset.k);
+  if (ex) {
+    ex.note = el.value;
+    save();
+  }
+};
+I['set'] = (el) => {
+  const ex = findEx(el.dataset.k);
+  if (!ex) return;
+  const s = ex.sets[+el.dataset.i];
+  const f = el.dataset.f;
+  const v = el.value;
+  if (f === 'w') s.w = fromUnit(parseNum(v), unit());
+  else if (f === 'r') {
+    const n = parseNum(v);
+    s.r = n == null ? null : Math.round(n);
+  } else if (f === 't') s.t = parseClock(v);
+  else if (f === 'd') s.d = parseNum(v);
+  save();
+};
+// Al salir de un campo, actualiza las sugerencias de las series siguientes
+C['set'] = (el) => {
+  const k = el.dataset.k;
+  requestAnimationFrame(() => {
+    if (findEx(k)) paintCard(k);
+  });
+};
+C['wk-when'] = () => {
+  const d = draft();
+  const date = document.getElementById('wk-date')?.value;
+  const time = document.getElementById('wk-time')?.value || '00:00';
+  const dur = parseNum(document.getElementById('wk-dur')?.value) ?? 60;
+  if (!date) return;
+  const base = parseDate(date);
+  const [h, m] = time.split(':').map(Number);
+  base.setHours(h || 0, m || 0, 0, 0);
+  d.start = base.getTime();
+  d.end = d.start + Math.round(dur) * 60000;
+};
+
+// ---------------------------------------------------------------- Series
+A['set-done'] = (el) => {
+  audioUnlock();
+  const ex = findEx(el.dataset.k);
+  if (!ex) return;
+  const i = +el.dataset.i;
+  const s = ex.sets[i];
+  if (!s.done) {
+    // Rellena con las sugerencias si los campos están vacíos
+    const kind = exById(ex.exId).k;
+    const prev = lastSession(ex.exId, draft().start, draft().id)?.sets[i] || (i > 0 ? ex.sets[i - 1] : null);
+    if (prev) for (const f of ['w', 'r', 't', 'd']) if (s[f] == null && prev[f] != null) s[f] = prev[f];
+    const missing =
+      (kind === 'wr' && (s.r == null || s.w == null)) || (kind === 'bw' && s.r == null) || (kind === 'time' && !s.t) || (kind === 'cardio' && !s.t && !s.d);
+    if (missing) {
+      toast(kind === 'wr' ? 'Escribe el peso y las repeticiones' : kind === 'bw' ? 'Escribe las repeticiones' : kind === 'time' ? 'Escribe el tiempo (p. ej. 1:30)' : 'Escribe la distancia o el tiempo');
+      const row = document.getElementById(`row-${ex.k}-${i}`);
+      row?.classList.remove('shake');
+      void row?.offsetWidth;
+      row?.classList.add('shake');
+      return;
+    }
+    s.done = true;
+    vibrate(15);
+    onSetDone(ex, i);
+  } else s.done = false;
+  save();
+  paintCard(ex.k);
+};
+
+// Gancho para el temporizador de descanso (se amplía más abajo)
+let onSetDone = () => {};
+export const setOnSetDone = (fn) => (onSetDone = fn);
+
+A['set-add'] = (el) => {
+  const ex = findEx(el.dataset.k);
+  if (!ex) return;
+  ex.sets.push(blankSet());
+  save();
+  paintCard(ex.k);
+  setTimeout(() => {
+    const kind = exById(ex.exId).k;
+    document.getElementById(`in-${ex.k}-${ex.sets.length - 1}-${kind === 'time' ? 't' : kind === 'cardio' ? 'd' : 'w'}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, 30);
+};
+
+A['set-copy'] = (el) => {
+  const ex = findEx(el.dataset.k);
+  if (!ex) return;
+  const i = +el.dataset.i;
+  const p = lastSession(ex.exId, draft().start, draft().id)?.sets[i];
+  if (!p) return;
+  const s = ex.sets[i];
+  for (const f of ['w', 'r', 't', 'd']) if (p[f] != null) s[f] = p[f];
+  save();
+  paintCard(ex.k);
+};
+
+A['set-type'] = async (el) => {
+  const ex = findEx(el.dataset.k);
+  if (!ex) return;
+  const i = +el.dataset.i;
+  const s = ex.sets[i];
+  const r = await ask({
+    title: `Serie ${i + 1}`,
+    buttons: [
+      { label: 'Serie normal', value: 'n', kind: s.type === 'n' ? 'primary' : '' },
+      { label: 'Calentamiento (C)', value: 'w', kind: s.type === 'w' ? 'primary' : '' },
+      { label: 'Drop set (D)', value: 'd', kind: s.type === 'd' ? 'primary' : '' },
+      { label: 'Al fallo (F)', value: 'f', kind: s.type === 'f' ? 'primary' : '' },
+      { label: 'Eliminar serie', value: 'del', kind: 'danger' },
+      { label: 'Cancelar', value: false },
+    ],
+  });
+  if (!r) return;
+  if (r === 'del') {
+    ex.sets.splice(i, 1);
+    if (!ex.sets.length) ex.sets.push(blankSet());
+  } else s.type = r;
+  save();
+  paintCard(ex.k);
+};
+
+// ---------------------------------------------------------------- Ejercicios del entreno
+A['wk-add-ex'] = () => openPicker({ onPick: addExercises });
+
+function addExercises(ids) {
+  const d = draft();
+  if (!d) return;
+  for (const id of ids) {
+    const prev = lastSession(id, d.start, d.id);
+    const n = prev ? Math.min(prev.sets.filter((s) => s.type !== 'w').length || 1, 8) : 3;
+    d.exercises.push(newEx(id, n));
+  }
+  save();
+  repaint();
+  const last = d.exercises[d.exercises.length - 1];
+  setTimeout(() => document.getElementById('wkc-' + last?.k)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+}
+
+A['wk-ex-menu'] = async (el) => {
+  const d = draft();
+  const idx = d.exercises.findIndex((x) => x.k === el.dataset.k);
+  if (idx < 0) return;
+  const ex = d.exercises[idx];
+  const e = exById(ex.exId);
+  const r = await ask({
+    title: e.n,
+    buttons: [
+      { label: 'Ver historial y récords', value: 'hist' },
+      { label: ex.showNote || ex.note ? 'Quitar nota de hoy' : 'Añadir nota de hoy', value: 'note' },
+      { label: 'Cambiar por otro ejercicio', value: 'swap' },
+      ...(idx > 0 ? [{ label: 'Subir', value: 'up' }] : []),
+      ...(idx < d.exercises.length - 1 ? [{ label: 'Bajar', value: 'down' }] : []),
+      { label: 'Quitar del entreno', value: 'rm', kind: 'danger' },
+      { label: 'Cancelar', value: false },
+    ],
+  });
+  if (!r) return;
+  if (r === 'hist') return A['ex-open']?.({ dataset: { id: ex.exId } });
+  if (r === 'note') {
+    if (ex.showNote || ex.note) {
+      ex.showNote = false;
+      ex.note = '';
+    } else ex.showNote = true;
+    save();
+    paintCard(ex.k);
+    if (ex.showNote) document.getElementById('note-' + ex.k)?.focus();
+    return;
+  }
+  if (r === 'swap')
+    return openPicker({
+      multi: false,
+      title: 'Cambiar ejercicio',
+      onPick: ([id]) => {
+        if (!id) return;
+        ex.exId = id;
+        save();
+        repaint();
+      },
+    });
+  if (r === 'up' || r === 'down') {
+    const j = r === 'up' ? idx - 1 : idx + 1;
+    [d.exercises[idx], d.exercises[j]] = [d.exercises[j], d.exercises[idx]];
+    save();
+    repaint();
+    return;
+  }
+  if (r === 'rm') {
+    const hasData = ex.sets.some((s) => s.done || s.w != null || s.r != null);
+    if (hasData && !(await confirmDanger('¿Quitar ejercicio?', `Se perderán las series de ${e.n} de este entreno.`, 'Quitar'))) return;
+    d.exercises.splice(idx, 1);
+    save();
+    repaint();
+  }
+};
+
+// ---------------------------------------------------------------- Terminar / guardar
+// Limpia un borrador para guardarlo: quita series vacías y campos internos
+function clean(d, { keepUndone = false } = {}) {
+  const out = {
+    id: d.id,
+    name: (d.name || '').trim() || 'Entreno',
+    start: d.start,
+    end: d.end || Date.now(),
+    notes: (d.notes || '').trim(),
+    exercises: [],
+  };
+  if (d.routineId) out.routineId = d.routineId;
+  for (const ex of d.exercises) {
+    const sets = ex.sets
+      .filter((s) => (keepUndone || s.done) && (s.w != null || s.r != null || s.t != null || s.d != null))
+      .map((s) => {
+        const o = {};
+        if (s.type && s.type !== 'n') o.type = s.type;
+        for (const f of ['w', 'r', 't', 'd']) if (s[f] != null) o[f] = s[f];
+        return o;
+      });
+    if (sets.length) {
+      const e = { exId: ex.exId, sets };
+      if (ex.note && ex.note.trim()) e.note = ex.note.trim();
+      out.exercises.push(e);
+    }
+  }
+  return out;
+}
+
+A['wk-finish'] = async () => {
+  const d = S.current;
+  if (!d) return;
+  document.activeElement?.blur?.();
+  const undone = d.exercises.reduce((n, ex) => n + ex.sets.filter((s) => !s.done && (s.w != null || s.r != null || s.t != null || s.d != null)).length, 0);
+  let keepUndone = false;
+  if (undone) {
+    const r = await ask({
+      title: `Tienes ${undone} ${undone === 1 ? 'serie' : 'series'} sin marcar`,
+      text: 'Tienen datos pero no las has marcado como hechas.',
+      buttons: [
+        { label: 'Contarlas como hechas', value: 'keep', kind: 'primary' },
+        { label: 'Descartarlas', value: 'drop' },
+        { label: 'Seguir entrenando', value: false },
+      ],
+    });
+    if (!r) return;
+    keepUndone = r === 'keep';
+  } else {
+    const ok = await ask({
+      title: '¿Terminar el entreno?',
+      buttons: [
+        { label: 'Seguir entrenando', value: false },
+        { label: 'Terminar', value: true, kind: 'primary' },
+      ],
+    });
+    if (!ok) return;
+  }
+  const w = clean({ ...d, end: Date.now() }, { keepUndone });
+  if (!w.exercises.length) {
+    const r = await confirmDanger('No hay series registradas', 'Este entreno no tiene ninguna serie hecha. ¿Quieres descartarlo?', 'Descartar');
+    if (r) discardCurrent();
+    return;
+  }
+  saveWorkout(w);
+  setCurrent(null);
+  onFinish(w);
+  closeSheet('wk', true);
+  nav.render();
+  showSummary(w);
+};
+let onFinish = () => {};
+export const setOnFinish = (fn) => (onFinish = fn);
+
+function discardCurrent() {
+  setCurrent(null);
+  onFinish(null);
+  closeSheet('wk', true);
+  nav.render();
+}
+
+A['wk-discard'] = async () => {
+  if (await confirmDanger('¿Descartar el entreno?', 'Se perderá todo lo registrado en este entreno.', 'Descartar')) {
+    discardCurrent();
+    toast('Entreno descartado');
+  }
+};
+
+A['wk-save-edit'] = () => {
+  const d = editDraft;
+  if (!d) return;
+  document.activeElement?.blur?.();
+  C['wk-when']();
+  const w = clean(d, { keepUndone: true });
+  if (!w.exercises.length) return toast('Añade al menos un ejercicio con una serie');
+  const isNew = d.isNew;
+  saveWorkout(w);
+  editDraft = null;
+  closeSheet('wk', true);
+  nav.render();
+  refreshSheet('wd');
+  toast(isNew ? 'Entreno registrado' : 'Cambios guardados');
+};
+
+A['wk-delete'] = async () => {
+  const d = editDraft;
+  if (!d) return;
+  if (!(await confirmDanger('¿Eliminar este entreno?', 'Se borrará del historial.'))) return;
+  const w = deleteWorkout(d.id);
+  editDraft = null;
+  closeSheet('wk', true);
+  closeSheet('wd', true);
+  nav.render();
+  toast('Entreno eliminado', {
+    action: 'Deshacer',
+    onAction: () => {
+      if (w) saveWorkout(w);
+      nav.render();
+    },
+  });
+};
+
+// Resumen al terminar
+let summaryExtra = () => '';
+export const setSummaryExtra = (fn) => (summaryExtra = fn);
+function showSummary(w) {
+  const st = workoutStats(w);
+  openSheet({
+    id: 'sum',
+    title: '¡Entreno completado!',
+    cls: 'sum-sheet',
+    body: () => `<div class="sum">
+      <p class="sum-name">${esc(w.name)}</p>
+      <div class="stat-row">
+        <div class="stat"><b>${fmtDur(st.dur)}</b><span>Duración</span></div>
+        <div class="stat"><b>${volTxt(st.vol)}</b><span>Volumen</span></div>
+        <div class="stat"><b>${st.sets}</b><span>Series</span></div>
+      </div>
+      ${summaryExtra(w)}
+      <ul class="sum-list">${w.exercises
+        .map((ex) => {
+          const e = exById(ex.exId);
+          return `<li><span>${ex.sets.filter((s) => s.type !== 'w').length} × ${esc(e.n)}</span></li>`;
+        })
+        .join('')}</ul>
+    </div>`,
+    foot: () => `<button class="btn primary block" data-act="sheet-close">Hecho</button>`,
+  });
+}
+
+// ---------------------------------------------------------------- Selector de ejercicios
+const pick = { q: '', m: '', sel: [], multi: true, onPick: null };
+
+export function openPicker({ onPick, multi = true, title } = {}) {
+  pick.q = '';
+  pick.m = '';
+  pick.sel = [];
+  pick.multi = multi;
+  pick.onPick = onPick;
+  openSheet({
+    id: 'pick',
+    title: title || (multi ? 'Añadir ejercicios' : 'Elegir ejercicio'),
+    cls: 'pick-sheet tall',
+    head: () => `<button class="btn sm ghost" data-act="ex-new" data-from="pick">${ico('plus')} Crear</button>`,
+    body: () => `<div class="pick">
+      <div class="search">${ico('search')}<input id="pick-q" class="field" type="search" placeholder="Buscar ejercicio" data-in="pick-q" autocomplete="off" value="${esc(pick.q)}"></div>
+      <div class="chips scroll" role="tablist">${['', ...MUSCLES]
+        .map((m) => `<button class="chip ${pick.m === m ? 'on' : ''}" data-act="pick-m" data-m="${esc(m)}">${esc(m || 'Todos')}</button>`)
+        .join('')}</div>
+      <div id="pick-list">${pickList()}</div>
+    </div>`,
+    foot: pickFoot,
+  });
+}
+
+export function recentExercises(n = 8) {
+  const seen = [];
+  for (const w of S.workouts) {
+    for (const ex of w.exercises) if (!seen.includes(ex.exId)) seen.push(ex.exId);
+    if (seen.length >= n) break;
+  }
+  return seen.slice(0, n);
+}
+
+function pickList() {
+  const q = norm(pick.q.trim());
+  let list = allExercises();
+  if (pick.m) list = list.filter((e) => e.m === pick.m);
+  if (q) list = list.filter((e) => norm(e.n + ' ' + e.m + ' ' + e.e).includes(q));
+  list.sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  const row = (e) => {
+    const on = pick.sel.includes(e.id);
+    const cnt = exHistory(e.id).length;
+    return `<button class="pick-row ${on ? 'on' : ''}" data-act="pick-toggle" data-id="${esc(e.id)}" aria-pressed="${on}">
+      <span class="pick-txt"><strong>${esc(e.n)}</strong><span>${esc(e.m)} · ${esc(e.e)}${cnt ? ` · ${cnt} ${cnt === 1 ? 'vez' : 'veces'}` : ''}</span></span>
+      <span class="pick-check">${on ? (pick.multi ? pick.sel.indexOf(e.id) + 1 : ico('check')) : ''}</span>
+    </button>`;
+  };
+  if (!list.length)
+    return `<div class="empty small"><p>No hay ejercicios que coincidan con «${esc(pick.q)}».</p><button class="btn soft" data-act="ex-new" data-from="pick" data-name="${esc(pick.q)}">${ico('plus')} Crear «${esc(pick.q)}»</button></div>`;
+  let html = '';
+  if (!q && !pick.m) {
+    const rec = recentExercises().map(exById).filter((e) => !e.missing);
+    if (rec.length) html += `<h4 class="pick-h">Recientes</h4>${rec.map(row).join('')}<h4 class="pick-h">Todos</h4>`;
+  }
+  return html + list.map(row).join('');
+}
+function pickFoot() {
+  if (!pick.multi) return '';
+  const n = pick.sel.length;
+  return `<button class="btn primary block" data-act="pick-done" ${n ? '' : 'disabled'}>${n ? `Añadir ${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}` : 'Elige uno o varios ejercicios'}</button>`;
+}
+export const refreshPicker = () => {
+  const l = document.getElementById('pick-list');
+  if (l) l.innerHTML = pickList();
+};
+I['pick-q'] = (el) => {
+  pick.q = el.value;
+  refreshPicker();
+};
+A['pick-m'] = (el) => {
+  pick.m = el.dataset.m;
+  document.querySelectorAll('.pick .chip').forEach((c) => c.classList.toggle('on', c.dataset.m === pick.m));
+  refreshPicker();
+};
+A['pick-toggle'] = (el) => {
+  const id = el.dataset.id;
+  if (!pick.multi) {
+    const cb = pick.onPick;
+    closeSheet('pick', true);
+    cb?.([id]);
+    return;
+  }
+  const i = pick.sel.indexOf(id);
+  if (i >= 0) pick.sel.splice(i, 1);
+  else pick.sel.push(id);
+  refreshPicker();
+  const foot = document.querySelector('[data-sheet="pick"] .sheet-foot');
+  if (foot) foot.innerHTML = pickFoot();
+};
+A['pick-done'] = () => {
+  const ids = [...pick.sel];
+  const cb = pick.onPick;
+  closeSheet('pick', true);
+  cb?.(ids);
+};
+// Cuando se crea un ejercicio desde el selector, se marca
+export function pickAdd(id) {
+  if (!isOpen('pick')) return;
+  if (!pick.multi) {
+    const cb = pick.onPick;
+    closeSheet('pick', true);
+    cb?.([id]);
+    return;
+  }
+  if (!pick.sel.includes(id)) pick.sel.push(id);
+  pick.q = '';
+  refreshSheet('pick');
+}
+
+// Exportados para otras vistas
+export { newEx, blankSet, clean, draft, isLive, paintCard, repaint, renderBody };
