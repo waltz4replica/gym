@@ -10,9 +10,11 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   vibrate: true,
   goal: 3, // entrenos por semana
-  bar: 20,
-  plates: [25, 20, 15, 10, 5, 2.5, 1.25],
-  step: 2.5, // incremento sugerido
+  barKg: 20,
+  platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+  barLb: 45,
+  platesLb: [45, 35, 25, 10, 5, 2.5],
+  step: 2.5, // incremento de peso habitual (en la unidad elegida)
 };
 
 export const S = {
@@ -150,6 +152,64 @@ export function saveSettings(patch) {
   Store.meta('settings', S.settings);
   bump();
 }
+
+// ---------------------------------------------------------------- Importar / borrar todo
+const LISTS = { workouts: 'workouts', routines: 'routines', exercises: 'exercises', body: 'body' };
+export function importData(data, mode = 'merge') {
+  const counts = {};
+  if (mode === 'replace') wipeLists();
+  for (const k of Object.keys(LISTS)) {
+    const arr = Array.isArray(data[k]) ? data[k] : [];
+    let n = 0;
+    for (const item of arr) {
+      if (!item || typeof item !== 'object' || !item.id) continue;
+      if (k === 'workouts' && (!Array.isArray(item.exercises) || !Number.isFinite(item.start))) continue;
+      if (k === 'routines' && !Array.isArray(item.exercises)) continue;
+      if (k === 'exercises' && !item.n) continue;
+      if (k === 'body' && !item.date) continue;
+      const list = S[k];
+      const i = list.findIndex((x) => x.id === item.id);
+      if (i >= 0) list[i] = item;
+      else list.push(item);
+      Store.put(k, item);
+      n++;
+    }
+    counts[k] = n;
+  }
+  if (data.settings && typeof data.settings === 'object') {
+    S.settings = { ...DEFAULT_SETTINGS, ...S.settings, ...data.settings };
+    Store.meta('settings', S.settings);
+  }
+  if (data.exmeta && typeof data.exmeta === 'object') {
+    S.exmeta = mode === 'replace' ? { ...data.exmeta } : { ...S.exmeta, ...data.exmeta };
+    Store.meta('exmeta', S.exmeta);
+  }
+  sortWorkouts();
+  bump();
+  return counts;
+}
+function wipeLists() {
+  for (const k of Object.keys(LISTS)) {
+    for (const item of S[k]) Store.del(k, item.id);
+    S[k] = [];
+  }
+}
+export function wipeAll() {
+  wipeLists();
+  S.exmeta = {};
+  Store.meta('exmeta', null);
+  S.settings = { ...DEFAULT_SETTINGS };
+  Store.meta('settings', null);
+  S.current = null;
+  Store.meta('current', null);
+  bump();
+}
+export const exportData = () => ({
+  app: 'hierro',
+  version: 1,
+  exported: new Date().toISOString(),
+  data: { workouts: S.workouts, routines: S.routines, exercises: S.exercises, body: S.body, settings: S.settings, exmeta: S.exmeta },
+});
 
 // ---------------------------------------------------------------- Derivados
 let cache = {};

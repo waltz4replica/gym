@@ -342,3 +342,59 @@ export async function copyText(text) {
 // Elemento vacío con ilustración
 export const emptyState = (icon, title, text, action = '') =>
   `<div class="empty">${ico(icon, 'empty-ico')}<h3>${title}</h3><p>${text}</p>${action}</div>`;
+
+// Guarda un archivo: en el visor de Claude con su capacidad de descargas,
+// y en el navegador con un enlace de descarga. Devuelve true si se ofreció.
+export async function saveFile(filename, text, mime = 'application/json') {
+  const claude = window.claude;
+  if (claude?.use) {
+    let dl = null;
+    try {
+      dl = await claude.use('downloads');
+    } catch {}
+    if (dl) {
+      try {
+        await dl.save({ filename, data: text });
+        toast('Archivo guardado');
+        return true;
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'declined') return false;
+        if (code === 'rate_limited') {
+          toast('Espera un momento y vuelve a intentarlo');
+          return false;
+        }
+        if (code === 'host_unavailable') {
+          toast('Esta app no puede guardar archivos: ábrela en un navegador', { error: true });
+          return false;
+        }
+      }
+    }
+    // Sin descargas en este visor: se ofrece copiar el contenido
+    const ok = await ask({
+      title: 'No se puede descargar aquí',
+      text: 'Este visor no permite guardar archivos. Puedes copiar el contenido y pegarlo en una nota o un archivo.',
+      buttons: [
+        { label: 'Cancelar', value: false },
+        { label: 'Copiar', value: true, kind: 'primary' },
+      ],
+    });
+    if (ok) return copyText(text);
+    return false;
+  }
+  try {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Descarga iniciada');
+    return true;
+  } catch {
+    return copyText(text);
+  }
+}

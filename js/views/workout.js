@@ -498,6 +498,8 @@ A['wk-ex-menu'] = async (el) => {
     buttons: [
       { label: 'Ver historial y récords', value: 'hist' },
       { label: ex.showNote || ex.note ? 'Quitar nota de hoy' : 'Añadir nota de hoy', value: 'note' },
+      ...(e.k === 'wr' ? [{ label: 'Añadir series de calentamiento', value: 'warm' }] : []),
+      ...(e.k === 'wr' && (e.e === 'Barra' || e.e === 'Barra Z') ? [{ label: 'Calcular discos', value: 'plates' }] : []),
       { label: `Descanso para este ejercicio: ${S.exmeta[ex.exId]?.rest ? fmtClock(S.exmeta[ex.exId].rest) : 'el habitual'}`, value: 'rest' },
       { label: 'Cambiar por otro ejercicio', value: 'swap' },
       ...(idx > 0 ? [{ label: 'Subir', value: 'up' }] : []),
@@ -508,6 +510,8 @@ A['wk-ex-menu'] = async (el) => {
   });
   if (!r) return;
   if (r === 'hist') return A['ex-open']?.({ dataset: { id: ex.exId } });
+  if (r === 'warm') return A['wk-warmup']?.({ dataset: { k: ex.k } });
+  if (r === 'plates') return A['wk-plates']?.({ dataset: { k: ex.k } });
   if (r === 'note') {
     if (ex.showNote || ex.note) {
       ex.showNote = false;
