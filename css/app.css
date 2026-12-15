@@ -595,3 +595,41 @@ div.set-line { cursor: default; }
 .wu-list li .muted { font-size: 13px; text-align: right; }
 .wu-work .wd-n { background: var(--accent); color: var(--accent-ink); }
 .wu-work .wd-n .ico { width: 16px; height: 16px; }
+
+/* ---------- Iteración 4 ---------- */
+.hero { display: grid; gap: 8px; }
+.hero-k { display: block; font-size: 13px; font-weight: 700; opacity: .85; }
+.start-card span span.hero-k { font-size: 13px; }
+.hero-free { justify-self: center; color: var(--muted); }
+button.wday { cursor: pointer; }
+.wk-hint { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; background: var(--ok-soft); color: var(--ink); border-radius: 12px; padding: 10px 12px; margin: 2px 0 8px; }
+.wk-hint > .ico { color: var(--ok); width: 22px; height: 22px; flex: none; margin-top: 1px; }
+.wk-hint span { display: grid; }
+.wk-hint span span { font-size: 13px; color: var(--muted); }
+.sum-cmp { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.sum-cmp .ico { width: 20px; height: 20px; }
+.sum-cmp.up { color: var(--ok); }
+.sum-cmp.down { color: var(--muted); }
+.ach { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 560px) { .ach { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ach-i { display: grid; gap: 2px; align-content: start; padding: 12px; border-radius: 14px; background: var(--surface-2); color: var(--muted); }
+.ach-i strong { font-size: 15px; color: var(--ink); opacity: .7; }
+.ach-i > span:not(.ach-ico):not(.ach-bar) { font-size: 13px; }
+.ach-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--line); margin-bottom: 6px; }
+.ach-ico .ico { width: 20px; height: 20px; }
+.ach-i.on { background: var(--gold-soft); }
+.ach-i.on strong { opacity: 1; }
+.ach-i.on .ach-ico { background: var(--gold); color: #fff; }
+.ach-bar { height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; margin-top: 8px; display: block; }
+.ach-bar i { display: block; height: 100%; background: var(--muted); border-radius: 9px; }
+.ach-i em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sum-ach { display: grid; gap: 8px; }
+.medals { display: flex; flex-wrap: wrap; gap: 6px; }
+.medal { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-soft); color: var(--gold); border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13px; }
+.medal .ico { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--gold); color: #fff; }
+.medal b { color: var(--ink); font-weight: 650; }
+.ach-h { font-size: 14px; color: var(--muted); margin: 14px 0 8px; }
+.ach-all { margin-top: 12px; }
+.ach-all summary { cursor: pointer; font-weight: 650; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+.ach-all .ach { margin-top: 6px; }
+@media (min-width: 560px) { .ach { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

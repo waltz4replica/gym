@@ -22,6 +22,7 @@ const SHELL = [
   'js/views/body.js',
   'js/views/tools.js',
   'js/views/settings.js',
+  'js/views/achievements.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/apple-touch-icon.png',

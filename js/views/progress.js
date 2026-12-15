@@ -78,8 +78,8 @@ export function renderProgress() {
     ${muscles(cur.ws)}
     ${progressList(r.from)}
     ${recentPRs()}
-    ${bodySection()}
-    ${progressSections.map((f) => f()).join('')}`;
+    ${progressSections.map((f) => f()).join('')}
+    ${bodySection()}`;
 }
 
 // Mapa de calor de las últimas semanas

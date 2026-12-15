@@ -5,7 +5,7 @@ import { TEMPLATES } from '../exercises.js';
 import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger, ask } from '../ui.js';
 import { esc, relDay } from '../util.js';
 import { startWorkout, openPicker, newEx, setSummaryExtra } from './workout.js';
-import { homeSections } from './home.js';
+import { homeSections, heroHooks } from './home.js';
 import { setWorkoutMoreHook } from './history.js';
 
 // Última vez que se hizo cada rutina
@@ -13,17 +13,34 @@ function lastDone(id) {
   const w = S.workouts.find((x) => x.routineId === id);
   return w ? w.start : 0;
 }
-function nextRoutineId() {
+function nextRoutineId(min = 2) {
   const rs = S.routines;
-  if (rs.length < 2) return null;
+  if (rs.length < min || !rs.length) return null;
+  if (!S.workouts.some((w) => w.routineId && rs.some((r) => r.id === w.routineId))) return min === 1 ? routinesSorted()[0].id : null;
   let best = null;
   for (const r of routinesSorted()) {
     const t = lastDone(r.id);
     if (!best || t < best.t) best = { id: r.id, t };
   }
-  // Solo si alguna rutina ya se ha hecho (si no, no hay criterio)
-  return S.workouts.some((w) => w.routineId) ? best.id : null;
+  return best.id;
 }
+
+// Propuesta para hoy en la cabecera de Inicio
+heroHooks.push(() => {
+  const id = nextRoutineId(1);
+  const r = id && S.routines.find((x) => x.id === id);
+  if (!r) return '';
+  const past = S.workouts.filter((w) => w.routineId === r.id && w.end > w.start).slice(0, 5);
+  const mins = past.length ? Math.round(past.reduce((a, w) => a + (w.end - w.start), 0) / past.length / 60000) : null;
+  const sets = r.exercises.reduce((a, x) => a + (x.sets || 0), 0);
+  return `<div class="hero">
+    <button class="start-card" data-act="rt-start" data-id="${esc(r.id)}">
+      <span class="start-ico">${ico('play')}</span>
+      <span><span class="hero-k">${S.routines.length > 1 ? 'Toca hoy' : 'Tu rutina'}</span><strong>${esc(r.name)}</strong><span>${r.exercises.length} ejercicios · ${sets} series${mins ? ` · unos ${mins} min` : ''}</span></span>
+    </button>
+    <button class="btn ghost hero-free" data-act="wk-start">${ico('plus')} Entreno libre</button>
+  </div>`;
+});
 
 // ---------------------------------------------------------------- Sección de Inicio
 homeSections.push(() => {

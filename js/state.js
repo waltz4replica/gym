@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   autoRest: true,
   sound: true,
   vibrate: true,
+  wakeLock: true,
   goal: 3, // entrenos por semana
   barKg: 20,
   platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],

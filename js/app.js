@@ -12,6 +12,7 @@ import { openLive, startWorkout, resumeRest } from './views/workout.js';
 import './views/routines.js';
 import './views/tools.js';
 import './views/settings.js';
+import './views/achievements.js';
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: 'home', render: renderHome },

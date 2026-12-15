@@ -4,10 +4,11 @@ import { S, weeksMap, workoutStats, trainedDays } from '../state.js';
 import { ico, volTxt } from '../ui.js';
 import { esc, cap, fmtDay, fmtClock, dateStr, weekStart, addDays, weekKey } from '../util.js';
 import { startWorkout, openLive } from './workout.js';
-import { workoutCard } from './history.js';
+import { workoutCard, showDay } from './history.js';
 
-// Otras partes de la app pueden añadir secciones a Inicio
+// Otras partes de la app pueden añadir secciones a Inicio y proponer el entreno de hoy
 export const homeSections = [];
+export const heroHooks = [];
 
 export function renderHome() {
   const now = new Date();
@@ -19,7 +20,8 @@ export function renderHome() {
         <span class="live-m"><span class="wk-elapsed">${fmtClock((Date.now() - c.start) / 1000)}</span> · ${c.exercises.length} ${c.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
         <span class="btn primary">Continuar ${ico('right')}</span>
       </button>`
-    : `<button class="start-card" data-act="wk-start">
+    : heroHooks.map((f) => f()).find(Boolean) ||
+      `<button class="start-card" data-act="wk-start">
         <span class="start-ico">${ico('play')}</span>
         <span><strong>Empezar entreno</strong><span>Entreno libre: añade ejercicios sobre la marcha</span></span>
       </button>`;
@@ -48,7 +50,10 @@ function weekCard() {
   const dots = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
     .map((l, i) => {
       const ds = dateStr(addDays(start, i));
-      return `<span class="wday ${days.get(ds) ? 'on' : ''} ${ds === todayS ? 'today' : ''} ${ds > todayS ? 'future' : ''}"><i>${l}</i></span>`;
+      const on = days.get(ds);
+      return on
+        ? `<button class="wday on ${ds === todayS ? 'today' : ''}" data-act="home-day" data-d="${ds}" aria-label="Ver entreno del ${l}"><i>${l}</i></button>`
+        : `<span class="wday ${ds === todayS ? 'today' : ''} ${ds > todayS ? 'future' : ''}"><i>${l}</i></span>`;
     })
     .join('');
   return `<section class="card week">
@@ -67,4 +72,5 @@ function recent() {
 }
 
 A['wk-start'] = () => startWorkout();
+A['home-day'] = (el) => showDay(el.dataset.d);
 A['wk-resume'] = () => openLive();

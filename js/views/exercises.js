@@ -4,7 +4,7 @@ import { S, exById, allExercises, exHistory, exBests, isWork, saveExercise, dele
 import { MUSCLES, EQUIPMENT, KINDS } from '../exercises.js';
 import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger, W, Wn, unit, setText, emptyState } from '../ui.js';
 import { lineChart } from '../charts.js';
-import { esc, norm, e1rm, num, compact, toUnit, fmtDateShort, fmtDateMed, fmtClock, relDay, wForReps } from '../util.js';
+import { esc, norm, e1rm, num, compact, toUnit, fmtDateShort, fmtDateMed, fmtClock, relDay, wForReps, cap } from '../util.js';
 import { pickAdd } from './workout.js';
 
 const st = { q: '', m: '' };
@@ -241,7 +241,7 @@ A['exf-k'] = (el) => {
   document.querySelectorAll('[data-act="exf-k"]').forEach((b) => b.classList.toggle('on', b.dataset.k === form.k));
 };
 A['exf-save'] = () => {
-  const n = form.n.trim();
+  const n = cap(form.n.trim().replace(/\s+/g, ' '));
   if (!n) {
     toast('Escribe un nombre');
     document.getElementById('exf-n')?.focus();

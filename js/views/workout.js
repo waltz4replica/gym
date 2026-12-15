@@ -1,6 +1,6 @@
 // Editor de entrenos: entreno en curso, edición de entrenos pasados y selector de ejercicios.
 import { A, I, C, nav, keepFocus, tickers } from '../actions.js';
-import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats, livePRs, workoutPRs, setExMeta, PR_LABEL } from '../state.js';
+import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats, livePRs, workoutPRs, setExMeta, isWork, PR_LABEL } from '../state.js';
 import { MUSCLES } from '../exercises.js';
 import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, setText, volTxt, vibrate, audioUnlock, beep, sheetEl } from '../ui.js';
 import { esc, parseNum, parseClock, fromUnit, fmtClock, fmtDur, norm, dateStr, parseDate } from '../util.js';
@@ -45,9 +45,31 @@ export async function startWorkout({ name, exercises = [], routineId = null } = 
   if (!exercises.length) setTimeout(() => openPicker({ onPick: addExercises }), 250);
 }
 
+// Mantener la pantalla encendida durante el entreno
+let wakeLock = null;
+export async function keepAwake(on) {
+  try {
+    if (on && S.current && S.settings.wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+      if (!wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener?.('release', () => (wakeLock = null));
+      }
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch {
+    wakeLock = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.current) keepAwake(true);
+});
+
 export function openLive() {
   if (!S.current) return;
   editDraft = null;
+  keepAwake(true);
   openSheet({
     id: 'wk',
     full: true,
@@ -165,6 +187,7 @@ function card(d, ex, idx) {
       <button class="icon-btn" data-act="wk-ex-menu" data-k="${ex.k}" aria-label="Opciones del ejercicio">${ico('more')}</button>
     </header>
     ${meta?.note ? `<p class="wk-pin">${ico('note')} ${esc(meta.note)}</p>` : ''}
+    ${progressionHint(d, ex)}
     ${ex.showNote || ex.note ? `<textarea id="note-${ex.k}" class="field wk-ex-note" rows="1" placeholder="Nota de hoy para este ejercicio" data-in="ex-note" data-k="${ex.k}">${esc(ex.note || '')}</textarea>` : ''}
     <div class="set-head"><span>Serie</span><span>Anterior</span><span>${esc(cols[0])}</span><span>${esc(cols[1])}</span><span>${ico('check')}</span></div>
     ${rows}
@@ -181,6 +204,40 @@ function suggestFor(ex, i, prev) {
   const ps = prev?.sets.filter((s) => s.type !== 'w') || [];
   return ps.length ? ps[ps.length - 1] : null;
 }
+// Progresión: si la última vez llegaste al tope del rango de repeticiones en
+// todas las series de trabajo, se sugiere subir el peso un incremento.
+export function suggestProgression(d, ex) {
+  const e = exById(ex.exId);
+  if (e.k !== 'wr' || !ex.target) return null;
+  const m = /^\s*(\d+)\s*(?:[-–]|a)\s*(\d+)/.exec(ex.target) || /^\s*(\d+)\s*$/.exec(ex.target);
+  if (!m) return null;
+  const hi = +(m[2] || m[1]);
+  const prev = lastSession(ex.exId, d.start, d.id);
+  const work = prev?.sets.filter((s) => s.type !== 'w' && s.w && s.r) || [];
+  if (!work.length) return null;
+  const top = Math.max(...work.map((s) => s.w));
+  const topSets = work.filter((s) => s.w === top);
+  if (!topSets.every((s) => s.r >= hi)) return null;
+  const step = fromUnit(S.settings.step || 2.5, unit());
+  return { w: top + step, from: top, hi };
+}
+function progressionHint(d, ex) {
+  const p = suggestProgression(d, ex);
+  if (!p) return '';
+  const pending = ex.sets.some((s) => s.type !== 'w' && !s.done && (s.w == null || s.w < p.w));
+  if (!pending) return '';
+  return `<button class="wk-hint" data-act="prog-apply" data-k="${ex.k}">${ico('up')}<span><strong>Sube a ${wInput(p.w)} ${unit()}</strong><span>La última vez hiciste ${p.hi} o más reps en todas las series con ${wInput(p.from)} ${unit()}. Toca para aplicarlo.</span></span></button>`;
+}
+A['prog-apply'] = (el) => {
+  const ex = findEx(el.dataset.k);
+  const p = ex && suggestProgression(draft(), ex);
+  if (!p) return;
+  for (const s of ex.sets) if (s.type !== 'w' && !s.done) s.w = p.w;
+  save();
+  paintCard(ex.k);
+  toast(`Peso de hoy: ${wInput(p.w)} ${unit()}`);
+};
+
 // Valores sugeridos (placeholder)
 function placeholderFor(ex, i, prev) {
   const src = suggestFor(ex, i, prev);
@@ -632,6 +689,7 @@ A['wk-finish'] = async () => {
   }
   saveWorkout(w);
   stopRest();
+  keepAwake(false);
   setCurrent(null);
   onFinish(w);
   closeSheet('wk', true);
@@ -643,6 +701,7 @@ export const setOnFinish = (fn) => (onFinish = fn);
 
 function discardCurrent() {
   stopRest();
+  keepAwake(false);
   setCurrent(null);
   onFinish(null);
   closeSheet('wk', true);
@@ -690,6 +749,28 @@ A['wk-delete'] = async () => {
   });
 };
 
+// Comparación con la sesión anterior de la misma rutina (o con el mismo nombre)
+function compareLine(w) {
+  const prev = S.workouts.find((x) => x.id !== w.id && x.start < w.start && ((w.routineId && x.routineId === w.routineId) || (!w.routineId && x.name === w.name)));
+  if (!prev) return '';
+  // Solo los ejercicios hechos en ambas sesiones
+  const ids = new Set(w.exercises.map((e) => e.exId));
+  const common = new Set(prev.exercises.map((e) => e.exId).filter((id) => ids.has(id)));
+  if (!common.size) return '';
+  const vol = (x) => x.exercises.filter((e) => common.has(e.exId)).reduce((a, e) => a + e.sets.filter(isWork).reduce((b, s) => b + (s.w || 0) * (s.r || 0), 0), 0);
+  const a = vol(w),
+    b = vol(prev);
+  if (!a || !b) return '';
+  const pct = Math.round((a / b - 1) * 100);
+  const same = common.size === ids.size && common.size === new Set(prev.exercises.map((e) => e.exId)).size;
+  const txt = pct > 0 ? `${pct} % más volumen` : pct < 0 ? `${-pct} % menos volumen` : 'El mismo volumen';
+  return `<p class="sum-cmp ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}">${ico(pct >= 0 ? 'chart' : 'info')} ${txt} que la última vez${same ? '' : ' en los ejercicios que repetiste'}</p>`;
+}
+A['sum-copy'] = (el) => {
+  const w = S.workouts.find((x) => x.id === el.dataset.id);
+  if (w) A['copy-workout']?.(w);
+};
+
 function prList(w) {
   const prs = workoutPRs(w.id);
   if (!prs.length) return '';
@@ -703,8 +784,8 @@ function prList(w) {
 }
 
 // Resumen al terminar
-let summaryExtra = () => '';
-export const setSummaryExtra = (fn) => (summaryExtra = fn);
+const summaryExtras = [];
+export const setSummaryExtra = (fn) => summaryExtras.push(fn);
 function showSummary(w, plan = null) {
   const st = workoutStats(w);
   openSheet({
@@ -719,7 +800,8 @@ function showSummary(w, plan = null) {
         <div class="stat"><b>${st.sets}</b><span>Series</span></div>
       </div>
       ${prList(w)}
-      ${summaryExtra(w, plan)}
+      ${compareLine(w)}
+      ${summaryExtras.map((f) => f(w, plan)).join('')}
       <ul class="sum-list">${w.exercises
         .map((ex) => {
           const e = exById(ex.exId);
@@ -727,7 +809,7 @@ function showSummary(w, plan = null) {
         })
         .join('')}</ul>
     </div>`,
-    foot: () => `<button class="btn primary block" data-act="sheet-close">Hecho</button>`,
+    foot: () => `<div class="foot-row"><button class="btn soft" data-act="sum-copy" data-id="${esc(w.id)}">${ico('copy')} Copiar</button><button class="btn primary" data-act="sheet-close">Hecho</button></div>`,
   });
   if (workoutPRs(w.id).length) vibrate([60, 80, 60, 80, 200]);
 }

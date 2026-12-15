@@ -192,6 +192,19 @@ export function workoutText(w) {
   return t;
 }
 
+A['copy-workout'] = (w) => copyText(workoutText(w));
+
+// Abre el historial filtrado por un día
+export function showDay(ds) {
+  if (!trainedDays().get(ds)) return false;
+  const d = new Date(ds + 'T12:00:00');
+  st.month = new Date(d.getFullYear(), d.getMonth(), 1);
+  st.day = ds;
+  st.q = '';
+  nav.go('history');
+  return true;
+}
+
 let moreHook = null;
 export const setWorkoutMoreHook = (fn) => (moreHook = fn);
 A['wd-more'] = async () => {
