@@ -11,7 +11,13 @@ const draft = () => (isOpen('wk') && editDraft ? editDraft : S.current);
 const isLive = () => !editDraft;
 
 const blankSet = (type = 'n') => ({ type, w: null, r: null, t: null, d: null, done: false });
-const newEx = (exId, n = 1, target = '') => ({ k: newId(), exId, note: '', target, sets: Array.from({ length: Math.max(1, n) }, () => blankSet()) });
+const newEx = (exId, n = 1, target = '', ss = null) => {
+  const ex = { k: newId(), exId, note: '', target, sets: Array.from({ length: Math.max(1, n) }, () => blankSet()) };
+  if (ss) ex.ss = ss;
+  return ex;
+};
+// Ejercicios de la misma superserie, en orden
+export const ssGroup = (d, ex) => (ex.ss ? d.exercises.filter((x) => x.ss === ex.ss) : [ex]);
 
 const partOfDay = (h) => (h < 6 ? 'de madrugada' : h < 12 ? 'de mañana' : h < 15 ? 'de mediodía' : h < 21 ? 'de tarde' : 'de noche');
 
@@ -181,7 +187,11 @@ function card(d, ex, idx) {
     })
     .join('');
   const meta = S.exmeta[ex.exId];
-  return `<article class="wk-card" id="wkc-${ex.k}">
+  const grp = ssGroup(d, ex);
+  const ssPos = grp.length > 1 ? grp.indexOf(ex) : -1;
+  const ssCls = ssPos < 0 ? '' : ` ss ${ssPos === 0 ? 'ss-first' : ''} ${ssPos === grp.length - 1 ? 'ss-last' : ''}`;
+  return `<article class="wk-card${ssCls}" id="wkc-${ex.k}">
+    ${ssPos === 0 ? `<span class="ss-tag">${ico('repeat')} Superserie · ${grp.length} ejercicios</span>` : ''}
     <header class="wk-card-h">
       <button class="wk-ex-name" data-act="ex-open" data-id="${esc(ex.exId)}"><strong>${esc(e.n)}</strong><span>${esc(e.m)}${ex.target ? ` · objetivo ${ex.sets.length}×${esc(ex.target)}` : ''}${meta?.rest ? ` · descanso ${fmtClock(meta.rest)}` : ''}</span></button>
       <button class="icon-btn" data-act="wk-ex-menu" data-k="${ex.k}" aria-label="Opciones del ejercicio">${ico('more')}</button>
@@ -382,7 +392,14 @@ function onSetDone(ex, i) {
     vibrate([40, 60, 40, 60, 120]);
     toast(`¡Nuevo récord! ${pr.map((p) => PR_LABEL[p.key]).join(' y ')} en ${exById(ex.exId).n}`, { ms: 3500 });
   }
-  if (isLive() && S.settings.autoRest) startRest(S.exmeta[ex.exId]?.rest || S.settings.rest);
+  if (!isLive() || !S.settings.autoRest) return;
+  const grp = ssGroup(d, ex);
+  if (grp.length > 1 && grp.indexOf(ex) < grp.length - 1) {
+    const nxt = grp[grp.indexOf(ex) + 1];
+    toast(`Superserie: ahora ${exById(nxt.exId).n}`);
+    return;
+  }
+  startRest(S.exmeta[ex.exId]?.rest || S.settings.rest);
 }
 
 // ---------------------------------------------------------------- Descanso
@@ -558,6 +575,8 @@ A['wk-ex-menu'] = async (el) => {
       ...(e.k === 'wr' ? [{ label: 'Añadir series de calentamiento', value: 'warm' }] : []),
       ...(e.k === 'wr' && (e.e === 'Barra' || e.e === 'Barra Z') ? [{ label: 'Calcular discos', value: 'plates' }] : []),
       { label: `Descanso para este ejercicio: ${S.exmeta[ex.exId]?.rest ? fmtClock(S.exmeta[ex.exId].rest) : 'el habitual'}`, value: 'rest' },
+      ...(idx < d.exercises.length - 1 && !(ex.ss && d.exercises[idx + 1].ss === ex.ss) ? [{ label: `Superserie con ${exById(d.exercises[idx + 1].exId).n}`, value: 'ss' }] : []),
+      ...(ex.ss ? [{ label: 'Sacar de la superserie', value: 'unss' }] : []),
       { label: 'Cambiar por otro ejercicio', value: 'swap' },
       ...(idx > 0 ? [{ label: 'Subir', value: 'up' }] : []),
       ...(idx < d.exercises.length - 1 ? [{ label: 'Bajar', value: 'down' }] : []),
@@ -594,6 +613,27 @@ A['wk-ex-menu'] = async (el) => {
     paintCard(ex.k);
     return;
   }
+  if (r === 'ss') {
+    const nx = d.exercises[idx + 1];
+    const id = ex.ss || nx.ss || newId();
+    const old = nx.ss;
+    ex.ss = id;
+    nx.ss = id;
+    if (old && old !== id) d.exercises.forEach((x) => x.ss === old && (x.ss = id));
+    save();
+    repaint();
+    return;
+  }
+  if (r === 'unss') {
+    const g = ssGroup(d, ex);
+    delete ex.ss;
+    // Si solo queda uno en el grupo, deja de ser superserie
+    const rest = g.filter((x) => x !== ex);
+    if (rest.length === 1) delete rest[0].ss;
+    save();
+    repaint();
+    return;
+  }
   if (r === 'swap')
     return openPicker({
       multi: false,
@@ -608,6 +648,7 @@ A['wk-ex-menu'] = async (el) => {
   if (r === 'up' || r === 'down') {
     const j = r === 'up' ? idx - 1 : idx + 1;
     [d.exercises[idx], d.exercises[j]] = [d.exercises[j], d.exercises[idx]];
+    fixSupersets(d);
     save();
     repaint();
     return;
@@ -616,10 +657,28 @@ A['wk-ex-menu'] = async (el) => {
     const hasData = ex.sets.some((s) => s.done || s.w != null || s.r != null);
     if (hasData && !(await confirmDanger('¿Quitar ejercicio?', `Se perderán las series de ${e.n} de este entreno.`, 'Quitar'))) return;
     d.exercises.splice(idx, 1);
+    fixSupersets(d);
     save();
     repaint();
   }
 };
+
+// Una superserie solo es válida con ejercicios consecutivos y al menos dos
+export function fixSupersets(d) {
+  const ex = d.exercises;
+  for (let i = 0; i < ex.length; i++) {
+    if (!ex[i].ss) continue;
+    const id = ex[i].ss;
+    let j = i;
+    while (j + 1 < ex.length && ex[j + 1].ss === id) j++;
+    if (j === i) delete ex[i].ss;
+    else {
+      // Si el mismo id aparece más adelante separado, se le da otro
+      for (let k = j + 1; k < ex.length; k++) if (ex[k].ss === id) ex[k].ss = id + 'b';
+    }
+    i = j;
+  }
+}
 
 // ---------------------------------------------------------------- Terminar / guardar
 // Limpia un borrador para guardarlo: quita series vacías y campos internos
@@ -644,10 +703,12 @@ function clean(d, { keepUndone = false } = {}) {
       });
     if (sets.length) {
       const e = { exId: ex.exId, sets };
+      if (ex.ss) e.ss = ex.ss;
       if (ex.note && ex.note.trim()) e.note = ex.note.trim();
       out.exercises.push(e);
     }
   }
+  fixSupersets(out);
   return out;
 }
 
@@ -681,7 +742,7 @@ A['wk-finish'] = async () => {
   }
   const w = clean({ ...d, end: Date.now() }, { keepUndone });
   // Estructura planificada (series en pantalla, hechas o no) para comparar con la rutina
-  const plan = d.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.type !== 'w').length || 1, reps: ex.target || '' }));
+  const plan = d.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.type !== 'w').length || 1, reps: ex.target || '', ...(ex.ss ? { ss: ex.ss } : {}) }));
   if (!w.exercises.length) {
     const r = await confirmDanger('No hay series registradas', 'Este entreno no tiene ninguna serie hecha. ¿Quieres descartarlo?', 'Descartar');
     if (r) discardCurrent();

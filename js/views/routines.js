@@ -4,7 +4,7 @@ import { S, exById, saveRoutine, deleteRoutine, routinesSorted, newId } from '..
 import { TEMPLATES } from '../exercises.js';
 import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger, ask } from '../ui.js';
 import { esc, relDay } from '../util.js';
-import { startWorkout, openPicker, newEx, setSummaryExtra } from './workout.js';
+import { startWorkout, openPicker, newEx, setSummaryExtra, fixSupersets } from './workout.js';
 import { homeSections, heroHooks } from './home.js';
 import { setWorkoutMoreHook } from './history.js';
 
@@ -73,7 +73,7 @@ export function startRoutine(r) {
   startWorkout({
     name: r.name,
     routineId: r.id,
-    exercises: r.exercises.map((x) => newEx(x.exId, x.sets || 3, x.reps || '')),
+    exercises: r.exercises.map((x) => newEx(x.exId, x.sets || 3, x.reps || '', x.ss || null)),
   });
 }
 A['rt-start'] = (el) => {
@@ -121,7 +121,13 @@ function rtBody() {
             <div class="stepper"><button data-act="rt-sets" data-i="${i}" data-d="-1" aria-label="Menos series">${ico('minus')}</button><span><b>${x.sets}</b> ${x.sets === 1 ? 'serie' : 'series'}</span><button data-act="rt-sets" data-i="${i}" data-d="1" aria-label="Más series">${ico('plus')}</button></div>
             <label class="rt-reps">Reps<input id="rt-reps-${i}" class="field" value="${esc(x.reps || '')}" placeholder="8-12" maxlength="12" data-in="rt-reps" data-i="${i}" autocomplete="off"></label>
           </div>
-        </div>`;
+        </div>${
+          i < draft.exercises.length - 1
+            ? `<button class="rt-link ${x.ss && draft.exercises[i + 1].ss === x.ss ? 'on' : ''}" data-act="rt-link" data-i="${i}">${ico('repeat')} ${
+                x.ss && draft.exercises[i + 1].ss === x.ss ? 'En superserie · toca para separar' : 'Unir en superserie'
+              }</button>`
+            : ''
+        }`;
             })
             .join('')
         : `<p class="muted center pad">Todavía no hay ejercicios en esta rutina.</p>`
@@ -150,10 +156,31 @@ A['rt-move'] = (el) => {
   const ex = draft.exercises;
   if (j < 0 || j >= ex.length) return;
   [ex[i], ex[j]] = [ex[j], ex[i]];
+  fixSupersets(draft);
   repaint();
 };
 A['rt-rm'] = (el) => {
   draft.exercises.splice(+el.dataset.i, 1);
+  fixSupersets(draft);
+  repaint();
+};
+A['rt-link'] = (el) => {
+  const i = +el.dataset.i;
+  const a = draft.exercises[i],
+    b = draft.exercises[i + 1];
+  if (!a || !b) return;
+  if (a.ss && a.ss === b.ss) {
+    // Separar: los de abajo pasan a otro grupo
+    const nid = newId();
+    for (let j = i + 1; j < draft.exercises.length && draft.exercises[j].ss === a.ss; j++) draft.exercises[j].ss = nid;
+  } else {
+    const id = a.ss || b.ss || newId();
+    const old = b.ss;
+    a.ss = id;
+    b.ss = id;
+    if (old && old !== id) draft.exercises.forEach((x) => x.ss === old && (x.ss = id));
+  }
+  fixSupersets(draft);
   repaint();
 };
 A['rt-add'] = () =>
@@ -172,7 +199,8 @@ A['rt-save'] = () => {
     return;
   }
   if (!draft.exercises.length) return toast('Añade al menos un ejercicio');
-  const r = { id: draft.id, name, exercises: draft.exercises.map((x) => ({ exId: x.exId, sets: x.sets, reps: x.reps || '' })), order: draft.order ?? Date.now() };
+  fixSupersets(draft);
+  const r = { id: draft.id, name, exercises: draft.exercises.map((x) => ({ exId: x.exId, sets: x.sets, reps: x.reps || '', ...(x.ss ? { ss: x.ss } : {}) })), order: draft.order ?? Date.now() };
   const wasNew = draft.isNew;
   saveRoutine(r);
   closeSheet('rt', true);
@@ -234,7 +262,7 @@ export function routineFromWorkout(w, name) {
     id: newId(),
     name,
     order: Date.now(),
-    exercises: w.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.type !== 'w').length || 1, reps: repsRange(ex.sets) })),
+    exercises: w.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.type !== 'w').length || 1, reps: repsRange(ex.sets), ...(ex.ss ? { ss: ex.ss } : {}) })),
   };
 }
 function repsRange(sets) {
@@ -268,8 +296,9 @@ let lastPlan = null;
 export function routineDiff(w, plan) {
   const r = w.routineId && S.routines.find((x) => x.id === w.routineId);
   if (!r || !plan || !plan.length) return null;
-  const a = r.exercises.map((x) => `${x.exId}:${x.sets}`).join('|');
-  const b = plan.map((x) => `${x.exId}:${x.sets}`).join('|');
+  const sig = (arr) => arr.map((x, i) => `${x.exId}:${x.sets}:${x.ss && arr[i + 1]?.ss === x.ss ? 1 : 0}`).join('|');
+  const a = sig(r.exercises);
+  const b = sig(plan);
   return a === b ? null : r;
 }
 setSummaryExtra((w, plan) => {
@@ -294,7 +323,7 @@ A['rt-update-from'] = (el) => {
   const old = new Map(r.exercises.map((x) => [x.exId, x.reps]));
   saveRoutine({
     ...r,
-    exercises: lastPlan.plan.map((x) => ({ exId: x.exId, sets: x.sets, reps: old.get(x.exId) || x.reps || repsRange(w.exercises.find((e) => e.exId === x.exId)?.sets || []) })),
+    exercises: lastPlan.plan.map((x) => ({ exId: x.exId, sets: x.sets, reps: old.get(x.exId) || x.reps || repsRange(w.exercises.find((e) => e.exId === x.exId)?.sets || []), ...(x.ss ? { ss: x.ss } : {}) })),
   });
   el.closest('.sum-rt')?.remove();
   nav.render();

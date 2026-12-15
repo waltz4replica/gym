@@ -633,3 +633,27 @@ button.wday { cursor: pointer; }
 .ach-all summary { cursor: pointer; font-weight: 650; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
 .ach-all .ach { margin-top: 6px; }
 @media (min-width: 560px) { .ach { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- Superseries ---------- */
+.wk-card.ss { border-left: 4px solid var(--accent); }
+.wk-card.ss:not(.ss-last) { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; margin-bottom: -8px; }
+.wk-card.ss:not(.ss-first) { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+.ss-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--accent); padding: 4px 4px 0; }
+.ss-tag .ico { width: 14px; height: 14px; }
+.rt-link { justify-self: center; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--muted); padding: 6px 12px; border-radius: 99px; border: 1px dashed var(--line); margin: -4px 0; min-height: 36px; }
+.rt-link .ico { width: 15px; height: 15px; }
+.rt-link.on { color: var(--accent); border: 1px solid var(--accent); background: var(--accent-soft); }
+.wd-ss { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: -10px; }
+.wd-ss .ico { width: 15px; height: 15px; }
+.wd-ex.ss { border-left: 4px solid var(--accent); }
+.str { display: grid; }
+.str-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); text-align: left; }
+.str-row:first-child { border-top: 0; }
+.str-n { font-weight: 600; display: grid; }
+.str-n em { font-style: normal; font-size: 12px; color: var(--muted); font-weight: 400; }
+.str-v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.str-v b { font-size: 18px; }
+.str-bw { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.str-total { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+.seg.wrap-x { overflow-x: auto; scrollbar-width: none; }
+.seg.wrap-x button { flex: 1 0 auto; }

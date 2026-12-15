@@ -6,7 +6,7 @@ import { emptyState, ico, volTxt, unit, setText, W } from '../ui.js';
 import { bars, hbars } from '../charts.js';
 import { MUSCLES } from '../exercises.js';
 import { esc, weekStart, addDays, weekKey, fmtDateShort, fmtMonthShort, toUnit, compact, fmtDur, dateStr, e1rm, num, relDay, cap } from '../util.js';
-import { bodySection, drawBodyChart } from './body.js';
+import { bodySection, drawBodyChart, latestBodyKg } from './body.js';
 
 const PERIODS = [
   ['4w', '4 semanas', 28],
@@ -76,6 +76,7 @@ export function renderProgress() {
     ${frequency()}
     ${weeklyVolume()}
     ${muscles(cur.ws)}
+    ${strength()}
     ${progressList(r.from)}
     ${recentPRs()}
     ${progressSections.map((f) => f()).join('')}
@@ -168,6 +169,37 @@ function muscles(ws) {
   const missing = ['Pecho', 'Espalda', 'Hombros', 'Cuádriceps', 'Isquios', 'Glúteos'].filter((m) => !cnt.get(m));
   return `<section class="card"><h2 class="card-h">Series por grupo muscular <span>en el periodo</span></h2>${hbars(items)}
     ${missing.length ? `<p class="muted small-note">Sin trabajar en este periodo: ${esc(missing.join(', '))}.</p>` : ''}</section>`;
+}
+
+// Fuerza en los ejercicios básicos: 1RM estimado de los últimos 90 días
+const BIG = ['squat', 'bench', 'deadlift', 'ohp'];
+function strength() {
+  const now = Date.now();
+  const D90 = 90 * 86400000;
+  const bw = latestBodyKg();
+  const best = (id, from, to) => {
+    let b = 0;
+    for (const h of exHistory(id)) {
+      if (h.w.start < from || h.w.start >= to) continue;
+      for (const s of h.sets) if (isWork(s)) b = Math.max(b, e1rm(s.w || 0, s.r || 0));
+    }
+    return b;
+  };
+  const rows = BIG.map((id) => ({ id, e: exById(id), cur: best(id, now - D90, now + 1), prev: best(id, now - 2 * D90, now - D90), all: best(id, 0, now + 1) })).filter((x) => x.all);
+  if (!rows.length) return '';
+  const total = ['squat', 'bench', 'deadlift'].every((id) => rows.find((x) => x.id === id && x.cur)) ? rows.filter((x) => x.id !== 'ohp').reduce((a, x) => a + x.cur, 0) : 0;
+  return `<section class="card"><h2 class="card-h">Fuerza en los básicos <span>1RM estimado · 90 días</span></h2>
+    <div class="str">${rows
+      .map((x) => {
+        const v = x.cur || x.all;
+        const d = x.cur && x.prev ? x.cur - x.prev : 0;
+        return `<button class="str-row" data-act="ex-open" data-id="${x.id}"><span class="str-n">${esc(x.e.n)}${x.cur ? '' : '<em>sin datos recientes</em>'}</span>
+          <span class="str-v"><b>${W(v, 0)}</b>${d ? `<em class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${W(Math.abs(d), 0)}</em>` : ''}</span>
+          ${bw ? `<span class="str-bw">${num(v / bw, 2)}× tu peso</span>` : ''}</button>`;
+      })
+      .join('')}</div>
+    ${total ? `<p class="str-total">Total (sentadilla + banca + peso muerto): <b>${W(total, 0)}</b>${bw ? ` · ${num(total / bw, 2)}× tu peso` : ''}</p>` : ''}
+  </section>`;
 }
 
 // Ejercicios con más mejora del 1RM estimado en el periodo

@@ -9,7 +9,7 @@ export const METAS = ['settings', 'current', 'exmeta'];
 
 const empty = () => ({ workouts: [], routines: [], exercises: [], body: [], settings: {}, current: null, exmeta: {} });
 
-const listeners = { error: [], status: [] };
+const listeners = { error: [], status: [], external: [] };
 const emit = (type, ...a) => listeners[type].forEach((f) => f(...a));
 
 export const Store = {
@@ -85,6 +85,18 @@ function useLocal(note = '') {
     }
   };
   Store.pending = () => (timer ? 1 : 0);
+  // Otra pestaña ha guardado cambios: se recargan
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LS_KEY || !e.newValue) return;
+    const d = readLocal();
+    if (!d) return;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    data = d;
+    emit('external', clone(d));
+  });
   // Pide al navegador que no borre los datos por falta de espacio
   try {
     navigator.storage?.persist?.().catch(() => {});

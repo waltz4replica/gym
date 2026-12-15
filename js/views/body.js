@@ -83,6 +83,15 @@ A['b-all'] = () => {
   nav.render();
 };
 let bodyAll = false;
+let metric = 'kg';
+export const latestBodyKg = () => lastWeight();
+const METRIC_LABEL = { kg: 'Peso', fat: '% grasa', waist: 'Cintura', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo' };
+const metricsWithData = () => Object.keys(METRIC_LABEL).filter((k) => S.body.filter((b) => b[k] != null).length >= 2);
+A['b-metric'] = (el) => {
+  metric = el.dataset.k;
+  document.querySelectorAll('[data-act="b-metric"]').forEach((b) => b.classList.toggle('on', b.dataset.k === metric));
+  drawBodyChart();
+};
 
 // ---------------------------------------------------------------- Sección de Progreso
 export function bodySection() {
@@ -108,7 +117,12 @@ export function bodySection() {
   }
   const rows = [...all].reverse().slice(0, bodyAll ? 500 : 5);
   return `<section class="card body-card">${head}${stats}
-    ${ws.length > 1 ? '<div id="body-chart"></div>' : ''}
+    ${(() => {
+      const ms = metricsWithData();
+      if (!ms.length) return '';
+      if (!ms.includes(metric)) metric = ms[0];
+      return `${ms.length > 1 ? `<div class="seg wrap-x">${ms.map((k) => `<button class="${k === metric ? 'on' : ''}" data-act="b-metric" data-k="${k}">${METRIC_LABEL[k]}</button>`).join('')}</div>` : ''}<div id="body-chart"></div>`;
+    })()}
     <div class="body-list">${rows
       .map(
         (b) => `<button class="body-row" data-act="b-open" data-id="${esc(b.id)}"><span>${esc(cap(fmtDateMed(parseDate(b.date))))}</span><span class="body-v">${b.kg ? `${Wn(b.kg, 1)} ${unit()}` : ''}${
@@ -125,8 +139,10 @@ export function bodySection() {
 export function drawBodyChart() {
   const el = document.getElementById('body-chart');
   if (!el) return;
-  const ws = bodySorted().filter((b) => b.kg);
-  const pts = ws.map((b) => ({ x: parseDate(b.date).getTime() + 12 * 3600000, y: toUnit(b.kg, unit()) }));
+  const k = metric;
+  const u = k === 'kg' ? unit() : k === 'fat' ? '%' : 'cm';
+  const ws = bodySorted().filter((b) => b[k] != null);
+  const pts = ws.map((b) => ({ x: parseDate(b.date).getTime() + 12 * 3600000, y: k === 'kg' ? toUnit(b.kg, unit()) : b[k] }));
   // Media móvil de 7 registros para ver la tendencia
   const avg = pts.length >= 5 ? pts.map((p, i) => ({ x: p.x, y: pts.slice(Math.max(0, i - 6), i + 1).reduce((a, q) => a + q.y, 0) / Math.min(i + 1, 7) })) : null;
   lineChart(el, pts, {
@@ -134,8 +150,8 @@ export function drawBodyChart() {
     avg,
     fmtY: (v) => num(v, 1),
     fmtX: (x) => fmtDateShort(new Date(x)),
-    fmtTip: (p) => `${fmtDateShort(new Date(p.x))} · ${num(p.y, 1)} ${unit()}`,
-    aria: 'Evolución del peso corporal',
+    fmtTip: (p) => `${fmtDateShort(new Date(p.x))} · ${num(p.y, 1)} ${u}`,
+    aria: `Evolución: ${METRIC_LABEL[k]}`,
   });
 }
 export const bodyToday = () => S.body.some((b) => b.date === dateStr(new Date()));

@@ -23,7 +23,13 @@ const TABS = [
 
 const view = () => document.getElementById('view');
 
+let pendingExternal = null;
 function render() {
+  if (pendingExternal && !document.querySelector('.sheet-wrap')) {
+    const d = pendingExternal;
+    pendingExternal = null;
+    hydrate(d);
+  }
   const tab = TABS.find((t) => t.id === nav.tab) || TABS[0];
   const v = view();
   const y = window.scrollY;
@@ -182,6 +188,15 @@ async function boot() {
   tabbar();
   const loading = document.getElementById('loading');
   Store.on('error', (msg) => toast(msg, { error: true, ms: 5000 }));
+  Store.on('external', (d) => {
+    if (document.querySelector('.sheet-wrap')) {
+      pendingExternal = d;
+      return;
+    }
+    hydrate(d);
+    render();
+    toast('Datos actualizados desde otra pestaña');
+  });
   Store.on('status', (s) => {
     if (s === 'slow' && loading) loading.querySelector('p').textContent = 'Tus datos están tardando en llegar. Seguimos intentándolo…';
   });

@@ -146,10 +146,12 @@ function wdBody() {
     </div>
     ${w.notes ? `<p class="wd-notes">${ico('note')} ${esc(w.notes)}</p>` : ''}
     ${w.exercises
-      .map((ex) => {
+      .map((ex, wi) => {
         const e = exById(ex.exId);
         let n = 0;
-        return `<section class="wd-ex">
+        const linked = ex.ss && (w.exercises[wi - 1]?.ss === ex.ss || w.exercises[wi + 1]?.ss === ex.ss);
+        const firstSS = linked && w.exercises[wi - 1]?.ss !== ex.ss;
+        return `${firstSS ? `<p class="wd-ss">${ico('repeat')} Superserie</p>` : ''}<section class="wd-ex ${linked ? 'ss' : ''}">
         <button class="wd-ex-h" data-act="ex-open" data-id="${esc(ex.exId)}"><strong>${esc(e.n)}</strong><span>${esc(e.m)}</span>${ico('right', 'row-chev')}</button>
         ${ex.note ? `<p class="wd-exnote">${esc(ex.note)}</p>` : ''}
         <ol class="wd-sets">${ex.sets
