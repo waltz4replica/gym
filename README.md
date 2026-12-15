@@ -35,6 +35,8 @@ de inicio y no necesita servidor propio ni cuenta.
 - Biblioteca de unos 100 ejercicios en español y ejercicios propios.
 - Ficha de cada ejercicio: gráfica de 1RM, peso máximo o volumen, mejores
   marcas por repeticiones, nota fija e historial.
+- Objetivos de peso por ejercicio («100 kg en press banca»), con barra de
+  progreso en la ficha y en Progreso, y aviso en el resumen al conseguirlos.
 
 **Progreso**
 - Resumen por periodo (4 semanas, 3 meses, 1 año, todo) comparado con el

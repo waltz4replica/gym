@@ -815,3 +815,23 @@ div.set-line { cursor: default; }
   .sheet-head h2 { font-size: 17.5px; font-variation-settings: 'wdth' 90; }
   .page-h h1 { font-size: 30px; }
 }
+
+/* ---------- Objetivos ---------- */
+.goal-add { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border-radius: 18px; padding: 12px 14px; }
+.goal-add > .ico:first-child { width: 42px; height: 42px; padding: 10px; border-radius: 50%; background: var(--gold-soft); color: var(--gold); flex: none; }
+.goal-add > span { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.goal-add strong { font-weight: 800; }
+.goal-add > span > span { font-size: 13px; color: var(--muted); }
+.goal-add > .ico:last-child { width: 20px; height: 20px; color: var(--muted); flex: none; }
+.goals { display: grid; gap: 16px; }
+.goal { display: grid; gap: 7px; width: 100%; text-align: left; }
+.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.goal-n { font-weight: 800; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-n .ico { width: 18px; height: 18px; color: var(--gold); flex: none; }
+.goal-top b { font-size: 19px; font-weight: 900; font-variation-settings: 'wdth' 112; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.goal-bar { display: block; height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.goal.done .goal-bar i { background: var(--gold-fill); }
+.goal-sub { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 22px; }
+.goal-sub .link { font-size: 14px; min-height: 36px; padding: 6px 2px; }
+.goal.done .goal-sub > span { color: var(--gold); font-weight: 800; }

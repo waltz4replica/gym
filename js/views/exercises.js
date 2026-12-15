@@ -6,6 +6,7 @@ import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger,
 import { lineChart } from '../charts.js';
 import { esc, norm, e1rm, num, compact, toUnit, fmtDateShort, fmtDateMed, fmtClock, relDay, wForReps, cap } from '../util.js';
 import { pickAdd } from './workout.js';
+import { goalCard } from './goals.js';
 
 const st = { q: '', m: '' };
 
@@ -137,6 +138,7 @@ function exBody() {
   return `<div class="exd">
     <p class="exd-sub">${esc(e.m)} · ${esc(e.e)} · ${esc(KINDS[e.k])}</p>
     <div class="stat-row four">${stats}</div>
+    ${e.k === 'wr' && !e.missing ? goalCard(det.id) : ''}
     ${
       hist.length
         ? `<section class="card">
