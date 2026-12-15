@@ -3,7 +3,7 @@ import { A, C, nav } from '../actions.js';
 import { S, saveSettings, exportData, importData, wipeAll, exById, workoutStats } from '../state.js';
 import { Store } from '../store.js';
 import { ico, openSheet, refreshSheet, closeSheet, toast, ask, saveFile, confirmDanger } from '../ui.js';
-import { esc, fmtClock, num, dateStr, fmtTime, LB } from '../util.js';
+import { esc, fmtClock, num, dateStr, fmtTime, LB, pl } from '../util.js';
 import { canWakeLock } from './workout.js';
 
 export const APP_VERSION = '1.0';
@@ -194,7 +194,7 @@ async function doImport(text) {
   const c = importData(data, mode);
   repaint();
   nav.render();
-  toast(`Importados ${c.workouts} entrenos, ${c.routines} rutinas y ${c.body} registros de peso`, { ms: 4000 });
+  toast(`Importado: ${pl(c.workouts, 'entreno')}, ${pl(c.routines, 'rutina')} y ${pl(c.body, 'registro')} de peso`, { ms: 4000 });
 }
 C['st-import'] = (el) => {
   const f = el.files && el.files[0];
@@ -222,7 +222,7 @@ A['st-migrate'] = async () => {
   const c = importData(local, 'merge');
   repaint();
   nav.render();
-  toast(`${c.workouts} entrenos pasados a tu cuenta`);
+  toast(`${pl(c.workouts, 'entreno')} ${c.workouts === 1 ? 'pasado' : 'pasados'} a tu cuenta`);
 };
 
 A['st-wipe'] = async () => {

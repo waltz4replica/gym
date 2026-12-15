@@ -42,6 +42,8 @@ export const fmtDateLong = (d) => fmt({ day: 'numeric', month: 'long', year: 'nu
 export const fmtMonth = (d) => cap(fmt({ month: 'long', year: 'numeric' }).format(d));
 export const fmtMonthShort = (d) => fmt({ month: 'short' }).format(d).replace('.', '');
 export const fmtTime = (d) => fmt({ hour: '2-digit', minute: '2-digit' }).format(d);
+// «1 serie», «3 series»
+export const pl = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export const relDay = (date) => {

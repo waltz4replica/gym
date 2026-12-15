@@ -2,7 +2,7 @@
 import { A, I, nav } from '../actions.js';
 import { S, exById, workoutStats, workoutPRs, trainedDays, deleteWorkout, saveWorkout, PR_LABEL } from '../state.js';
 import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, ask, confirmDanger, setText, volTxt, emptyState, copyText } from '../ui.js';
-import { esc, fmtMonth, fmtDateMed, fmtDur, fmtTime, fmtDay, cap, dateStr, norm, relDay } from '../util.js';
+import { esc, fmtMonth, fmtDateMed, fmtDur, fmtTime, fmtDay, cap, dateStr, norm, relDay, pl } from '../util.js';
 import { openEdit, startWorkout, newEx } from './workout.js';
 
 const st = { month: null, day: null, q: '' };
@@ -184,7 +184,7 @@ A['wd-repeat'] = () => {
 export function workoutText(w) {
   const s = workoutStats(w);
   const d = new Date(w.start);
-  let t = `${w.name} · ${cap(fmtDateMed(d))}\n${fmtDur(s.dur)} · ${volTxt(s.vol)} · ${s.sets} series\n`;
+  let t = `${w.name} · ${cap(fmtDateMed(d))}\n${fmtDur(s.dur)} · ${volTxt(s.vol)} · ${pl(s.sets, 'serie')}\n`;
   for (const ex of w.exercises) {
     const e = exById(ex.exId);
     t += `\n${e.n}\n`;

@@ -2,7 +2,7 @@
 import { A } from '../actions.js';
 import { S, weeksMap, workoutStats, trainedDays } from '../state.js';
 import { ico, volTxt, plateArt } from '../ui.js';
-import { esc, cap, fmtDay, fmtClock, dateStr, weekStart, addDays, weekKey } from '../util.js';
+import { esc, cap, fmtDay, fmtClock, dateStr, weekStart, addDays, weekKey, pl } from '../util.js';
 import { startWorkout, openLive } from './workout.js';
 import { workoutCard, showDay } from './history.js';
 
@@ -59,7 +59,7 @@ function weekCard() {
     })
     .join('');
   return `<section class="card week">
-    <div class="week-h"><h2>Esta semana</h2><span class="week-c"><b>${ws.length}</b> de ${goal} entrenos</span></div>
+    <div class="week-h"><h2>Esta semana</h2><span class="week-c"><b>${ws.length}</b> de ${pl(goal, 'entreno')}</span></div>
     <div class="week-dots">${dots}</div>
     <div class="week-bar"><div style="width:${Math.min(100, (ws.length / goal) * 100)}%"></div></div>
     ${ws.length ? `<p class="week-m">${volTxt(vol)} levantados esta semana</p>` : ''}

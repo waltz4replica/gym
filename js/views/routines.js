@@ -37,7 +37,7 @@ heroHooks.push(() => {
     <button class="start-card" data-act="rt-start" data-id="${esc(r.id)}">
       ${plateArt('', '25 KG')}
       <span class="start-ico">${ico('play')}</span>
-      <span><span class="hero-k">${S.routines.length > 1 ? 'Toca hoy' : 'Tu rutina'}</span><strong>${esc(r.name)}</strong><span>${r.exercises.length} ejercicios · ${sets} series${mins ? ` · unos ${mins} min` : ''}</span></span>
+      <span><span class="hero-k">${S.routines.length > 1 ? 'Toca hoy' : 'Tu rutina'}</span><strong>${esc(r.name)}</strong><span>${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}&nbsp;· ${sets} ${sets === 1 ? 'serie' : 'series'}${mins ? `&nbsp;· unos ${mins}&nbsp;min` : ''}</span></span>
     </button>
     <button class="btn ghost hero-free" data-act="wk-start">${ico('plus')} Entreno libre</button>
   </div>`;
@@ -235,7 +235,7 @@ A['rt-templates'] = () =>
         <h3>${esc(g.group)}</h3><p class="muted">${esc(g.desc)}</p>
         ${g.routines
           .map(
-            (r) => `<div class="tpl-r"><strong>${esc(r.name)}</strong><span>${r.exercises.map((x) => `${esc(exById(x.exId).n)} ${x.sets}×${esc(x.reps).replace(/ /g, '\u00a0')}`).join(' · ')}</span></div>`
+            (r) => `<div class="tpl-r"><strong>${esc(r.name)}</strong><span>${r.exercises.map((x) => `${esc(exById(x.exId).n)} ${x.sets}×${esc(x.reps).replace(/ /g, '\u00a0')}`).join('&nbsp;· ')}</span></div>`
           )
           .join('')}
         <button class="btn soft block" data-act="tpl-add" data-g="${gi}">${ico('plus')} Añadir ${g.routines.length === 1 ? 'rutina' : `estas ${g.routines.length} rutinas`}</button>

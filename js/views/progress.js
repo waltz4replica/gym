@@ -5,7 +5,7 @@ import { S, weeksMap, workoutStats, trainedDays, weekStreak, bestStreak, prIndex
 import { emptyState, ico, volTxt, unit, setText, W } from '../ui.js';
 import { bars, hbars } from '../charts.js';
 import { MUSCLES } from '../exercises.js';
-import { esc, weekStart, addDays, weekKey, fmtDateShort, fmtMonthShort, toUnit, compact, fmtDur, dateStr, e1rm, num, relDay, cap } from '../util.js';
+import { esc, weekStart, addDays, weekKey, fmtDateShort, fmtMonthShort, toUnit, compact, fmtDur, dateStr, e1rm, num, relDay, cap, pl } from '../util.js';
 import { bodySection, drawBodyChart, latestBodyKg } from './body.js';
 
 const PERIODS = [
@@ -103,7 +103,7 @@ function consistency() {
   const streak = weekStreak();
   const total = [...days.keys()].filter((d) => d >= dateStr(start)).length;
   return `<section class="card">
-    <h2 class="card-h">Constancia <span>${total} días en ${weeks} semanas</span></h2>
+    <h2 class="card-h">Constancia <span>${pl(total, 'día', 'días')} en ${pl(weeks, 'semana')}</span></h2>
     <div class="hm-wrap"><div class="hm-months" style="--cols:${weeks}">${months.join('')}</div>
     <div class="hm-grid" style="--cols:${weeks}">${cells.join('')}</div></div>
     ${streakLine(streak)}

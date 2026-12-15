@@ -443,7 +443,8 @@ button.wday { cursor: pointer; }
 .dialog p { color: var(--muted); }
 .dialog-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .dialog-btns.stack { grid-template-columns: 1fr; gap: 6px; }
-.dialog-btns.stack .btn { justify-content: flex-start; background: var(--surface); min-height: 52px; }
+.dialog-btns.stack .btn { justify-content: flex-start; text-align: left; background: var(--surface); min-height: 52px; }
+.dialog-btns.stack .btn.primary, .dialog-btns.stack .btn.danger, .dialog-btns.stack .btn.ghost:last-child { text-align: center; }
 .dialog-btns.stack .btn.primary { background: var(--accent); justify-content: center; }
 .dialog-btns.stack .btn.danger { background: var(--danger); justify-content: center; }
 .dialog-btns.stack .btn.ghost:last-child { background: transparent; justify-content: center; color: var(--muted); }
@@ -793,4 +794,14 @@ div.set-line { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Pantallas estrechas ---------- */
+@media (max-width: 400px) {
+  .start-card .plate-art, .live-card .plate-art { right: -110px; }
+}
+@media (max-width: 370px) {
+  .set-head, .set-row { grid-template-columns: 30px minmax(0, 1fr) 68px 54px 42px; gap: 4px; }
+  .rest-label { display: none; }
+  .rest-btn { min-width: 48px; }
 }

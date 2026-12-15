@@ -218,7 +218,7 @@ export function addWarmupTo(ex) {
   ex.sets.splice(firstIdx < 0 ? 0 : firstIdx, 0, ...ws);
   if (isLive()) touchCurrent();
   paintCard(ex.k);
-  toast(`${ws.length} series de calentamiento añadidas`);
+  toast(ws.length === 1 ? '1 serie de calentamiento añadida' : `${ws.length} series de calentamiento añadidas`);
 }
 
 // ---------------------------------------------------------------- Inicio
