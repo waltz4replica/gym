@@ -156,6 +156,8 @@ export function saveSettings(patch) {
 
 // ---------------------------------------------------------------- Importar / borrar todo
 const LISTS = { workouts: 'workouts', routines: 'routines', exercises: 'exercises', body: 'body' };
+// Identificadores que se pueden guardar tal cual (también como nombre de documento en la cuenta)
+const okId = (id) => typeof id === 'string' && /^[A-Za-z0-9_\-.~:@+]{1,120}$/.test(id) && id !== '.' && id !== '..';
 export function importData(data, mode = 'merge') {
   const counts = {};
   if (mode === 'replace') wipeLists();
@@ -163,7 +165,7 @@ export function importData(data, mode = 'merge') {
     const arr = Array.isArray(data[k]) ? data[k] : [];
     let n = 0;
     for (const item of arr) {
-      if (!item || typeof item !== 'object' || !item.id) continue;
+      if (!item || typeof item !== 'object' || !okId(item.id)) continue;
       if (k === 'workouts' && (!Array.isArray(item.exercises) || !Number.isFinite(item.start))) continue;
       if (k === 'routines' && !Array.isArray(item.exercises)) continue;
       if (k === 'exercises' && !item.n) continue;
