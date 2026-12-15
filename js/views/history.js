@@ -10,7 +10,7 @@ const st = { month: null, day: null, q: '' };
 export function renderHistory() {
   const now = new Date();
   if (!st.month) st.month = new Date(now.getFullYear(), now.getMonth(), 1);
-  return `<header class="page-h"><h1>Historial</h1><button class="btn sm soft" data-act="wk-past">${ico('plus')} Registrar pasado</button></header>
+  return `<header class="page-h"><h1>Historial</h1><button class="btn sm soft" data-act="wk-past">${ico('plus')} Registrar<span class="hide-xs"> pasado</span></button></header>
     ${calendar()}
     ${S.workouts.length > 3 ? `<div class="search">${ico('search')}<input id="h-q" class="field" type="search" placeholder="Buscar por nombre o ejercicio" value="${esc(st.q)}" data-in="h-q" autocomplete="off"></div>` : ''}
     <div id="h-list">${list()}</div>`;
