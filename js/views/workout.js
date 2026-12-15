@@ -1,8 +1,8 @@
 // Editor de entrenos: entreno en curso, edición de entrenos pasados y selector de ejercicios.
-import { A, I, C, nav, keepFocus } from '../actions.js';
-import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats } from '../state.js';
+import { A, I, C, nav, keepFocus, tickers } from '../actions.js';
+import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats, livePRs, workoutPRs, setExMeta, PR_LABEL } from '../state.js';
 import { MUSCLES } from '../exercises.js';
-import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, volTxt, vibrate, audioUnlock } from '../ui.js';
+import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, setText, volTxt, vibrate, audioUnlock, beep, sheetEl } from '../ui.js';
 import { esc, parseNum, parseClock, fromUnit, fmtClock, fmtDur, norm, dateStr, parseDate } from '../util.js';
 
 // Borrador en edición cuando no es el entreno en curso
@@ -130,13 +130,14 @@ function card(d, ex, idx) {
   const kind = e.k;
   const prev = lastSession(ex.exId, d.start, d.id);
   const cols = COLS[kind].map((c) => (c === 'kg' || c === '+kg' ? c.replace('kg', unit()) : c));
+  const prRows = new Set(livePRs({ ...d, exercises: [ex] }).map((p) => p.i));
   let n = 0;
   const rows = ex.sets
     .map((s, i) => {
       if (s.type !== 'w') n++;
       const label = typeLabel[s.type] || n;
       const p = prev?.sets[i];
-      const ph = placeholderFor(ex, i, p);
+      const ph = placeholderFor(ex, i, prev);
       const pTxt = p ? setShort(p, kind) : '';
       const f1 = kind === 'time' ? 't' : kind === 'cardio' ? 'd' : 'w';
       const f2 = kind === 'time' ? null : kind === 'cardio' ? 't' : 'r';
@@ -148,8 +149,8 @@ function card(d, ex, idx) {
       };
       const inp = (f) =>
         `<input id="in-${ex.k}-${i}-${f}" class="set-in" type="text" inputmode="${f === 'r' ? 'numeric' : f === 't' ? 'text' : 'decimal'}" value="${esc(val(f, s[f]))}" placeholder="${esc(ph[f] ?? '')}" data-in="set" data-k="${ex.k}" data-i="${i}" data-f="${f}" aria-label="${f === 'w' ? 'Peso' : f === 'r' ? 'Repeticiones' : f === 't' ? 'Tiempo' : 'Distancia'} serie ${i + 1}" autocomplete="off" enterkeyhint="next">`;
-      return `<div class="set-row ${s.done ? 'done' : ''} t-${s.type}" id="row-${ex.k}-${i}">
-        <button class="set-n" data-act="set-type" data-k="${ex.k}" data-i="${i}" aria-label="Tipo de serie">${label}</button>
+      return `<div class="set-row ${s.done ? 'done' : ''} ${prRows.has(i) ? 'is-pr' : ''} t-${s.type}" id="row-${ex.k}-${i}">
+        <button class="set-n" data-act="set-type" data-k="${ex.k}" data-i="${i}" aria-label="Tipo de serie">${prRows.has(i) ? ico('trophy') : label}</button>
         <button class="set-prev" data-act="set-copy" data-k="${ex.k}" data-i="${i}" ${pTxt ? '' : 'disabled'} aria-label="Copiar serie anterior">${esc(pTxt || '—')}</button>
         <div class="set-f">${inp(f1)}</div>
         <div class="set-f">${f2 ? inp(f2) : ''}</div>
@@ -160,7 +161,7 @@ function card(d, ex, idx) {
   const meta = S.exmeta[ex.exId];
   return `<article class="wk-card" id="wkc-${ex.k}">
     <header class="wk-card-h">
-      <button class="wk-ex-name" data-act="ex-open" data-id="${esc(ex.exId)}"><strong>${esc(e.n)}</strong><span>${esc(e.m)}${ex.target ? ` · objetivo ${esc(ex.target)}` : ''}</span></button>
+      <button class="wk-ex-name" data-act="ex-open" data-id="${esc(ex.exId)}"><strong>${esc(e.n)}</strong><span>${esc(e.m)}${ex.target ? ` · objetivo ${ex.sets.length}×${esc(ex.target)}` : ''}${meta?.rest ? ` · descanso ${fmtClock(meta.rest)}` : ''}</span></button>
       <button class="icon-btn" data-act="wk-ex-menu" data-k="${ex.k}" aria-label="Opciones del ejercicio">${ico('more')}</button>
     </header>
     ${meta?.note ? `<p class="wk-pin">${ico('note')} ${esc(meta.note)}</p>` : ''}
@@ -171,9 +172,18 @@ function card(d, ex, idx) {
   </article>`;
 }
 
-// Valores sugeridos (placeholder): la misma serie de la sesión anterior o la serie previa de hoy
-function placeholderFor(ex, i, p) {
-  const src = p || (i > 0 ? ex.sets[i - 1] : null);
+// Serie de referencia: la misma de la sesión anterior, si no la última de hoy con datos,
+// y si no la última de la sesión anterior.
+const hasVals = (s) => s && (s.w != null || s.r != null || s.t != null || s.d != null);
+function suggestFor(ex, i, prev) {
+  if (hasVals(prev?.sets[i])) return prev.sets[i];
+  for (let j = i - 1; j >= 0; j--) if (hasVals(ex.sets[j])) return ex.sets[j];
+  const ps = prev?.sets.filter((s) => s.type !== 'w') || [];
+  return ps.length ? ps[ps.length - 1] : null;
+}
+// Valores sugeridos (placeholder)
+function placeholderFor(ex, i, prev) {
+  const src = suggestFor(ex, i, prev);
   const out = {};
   if (!src) return out;
   if (src.w != null) out.w = wInput(src.w);
@@ -184,8 +194,29 @@ function placeholderFor(ex, i, p) {
 }
 
 function renderFoot() {
-  return '';
+  const d = S.current;
+  if (!d || editDraft) return '';
+  const r = d.rest;
+  const left = r ? Math.max(0, Math.ceil((r.end - Date.now()) / 1000)) : 0;
+  if (!r || left <= 0)
+    return `<div class="rest idle"><button class="btn sm ghost" data-act="rest-pick">${ico('clock')} Descanso ${fmtClock(S.settings.rest)}</button><span class="rest-hint">${S.settings.autoRest ? 'Empieza solo al marcar una serie' : 'Automático desactivado'}</span></div>`;
+  return `<div class="rest on">
+    <button class="rest-btn" data-act="rest-add" data-s="-15" aria-label="Quitar 15 segundos">−15</button>
+    <button class="rest-main" data-act="rest-pick" aria-label="Cambiar descanso">
+      <span class="rest-label">Descanso</span><span class="rest-left">${fmtClock(left)}</span>
+      <span class="rest-track"><span class="rest-prog" style="width:${((left / r.total) * 100).toFixed(1)}%"></span></span>
+    </button>
+    <button class="rest-btn" data-act="rest-add" data-s="15" aria-label="Añadir 15 segundos">+15</button>
+    <button class="rest-btn skip" data-act="rest-skip" aria-label="Saltar descanso">${ico('x')}</button>
+  </div>`;
 }
+const paintFoot = () => {
+  const el = sheetEl('wk')?.querySelector('.sheet-foot');
+  if (!el || editDraft) return;
+  const h = renderFoot();
+  el.innerHTML = h;
+  el.hidden = !h;
+};
 
 const findEx = (k) => draft()?.exercises.find((x) => x.k === k);
 function paintCard(k) {
@@ -266,7 +297,7 @@ A['set-done'] = (el) => {
   if (!s.done) {
     // Rellena con las sugerencias si los campos están vacíos
     const kind = exById(ex.exId).k;
-    const prev = lastSession(ex.exId, draft().start, draft().id)?.sets[i] || (i > 0 ? ex.sets[i - 1] : null);
+    const prev = suggestFor(ex, i, lastSession(ex.exId, draft().start, draft().id));
     if (prev) for (const f of ['w', 'r', 't', 'd']) if (s[f] == null && prev[f] != null) s[f] = prev[f];
     const missing =
       (kind === 'wr' && (s.r == null || s.w == null)) || (kind === 'bw' && s.r == null) || (kind === 'time' && !s.t) || (kind === 'cardio' && !s.t && !s.d);
@@ -286,9 +317,109 @@ A['set-done'] = (el) => {
   paintCard(ex.k);
 };
 
-// Gancho para el temporizador de descanso (se amplía más abajo)
-let onSetDone = () => {};
-export const setOnSetDone = (fn) => (onSetDone = fn);
+// Al completar una serie: aviso de récord y descanso automático
+function onSetDone(ex, i) {
+  const d = draft();
+  const pr = livePRs({ ...d, exercises: [ex] }).filter((p) => p.i === i);
+  if (pr.length) {
+    vibrate([40, 60, 40, 60, 120]);
+    toast(`¡Nuevo récord! ${pr.map((p) => PR_LABEL[p.key]).join(' y ')} en ${exById(ex.exId).n}`, { ms: 3500 });
+  }
+  if (isLive() && S.settings.autoRest) startRest(S.exmeta[ex.exId]?.rest || S.settings.rest);
+}
+
+// ---------------------------------------------------------------- Descanso
+let restTimer = null;
+export function startRest(sec) {
+  const d = S.current;
+  if (!d || !sec) return;
+  d.rest = { end: Date.now() + sec * 1000, total: sec };
+  touchCurrent();
+  paintFoot();
+  nav.mini();
+  runRest();
+}
+function stopRest() {
+  if (S.current) delete S.current.rest;
+  clearInterval(restTimer);
+  restTimer = null;
+  paintFoot();
+  updateMiniRest();
+}
+function runRest() {
+  clearInterval(restTimer);
+  restTimer = setInterval(restTick, 250);
+  restTick();
+}
+function restTick() {
+  const r = S.current?.rest;
+  if (!r) {
+    clearInterval(restTimer);
+    restTimer = null;
+    return;
+  }
+  const left = Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
+  const root = sheetEl('wk');
+  if (root) {
+    const t = root.querySelector('.rest-left');
+    const p = root.querySelector('.rest-prog');
+    if (t) t.textContent = fmtClock(left);
+    if (p) p.style.width = ((Math.max(0, r.end - Date.now()) / 1000 / r.total) * 100).toFixed(1) + '%';
+    if (!t && left > 0) paintFoot();
+  }
+  updateMiniRest(left);
+  if (left <= 0) {
+    const late = Date.now() - r.end > 5000;
+    delete S.current.rest;
+    touchCurrent();
+    clearInterval(restTimer);
+    restTimer = null;
+    paintFoot();
+    updateMiniRest();
+    if (!late) {
+      beep(3);
+      vibrate([300, 120, 300]);
+      toast('¡Descanso terminado! A por la siguiente serie');
+    }
+  }
+}
+function updateMiniRest(left) {
+  const el = document.querySelector('.mini-rest');
+  if (!el) return;
+  el.textContent = left > 0 ? fmtClock(left) : '';
+}
+// Retoma el descanso tras recargar la app
+export function resumeRest() {
+  if (S.current?.rest) runRest();
+}
+tickers.push(() => {
+  if (S.current?.rest && !restTimer) runRest();
+});
+
+A['rest-skip'] = () => {
+  stopRest();
+  touchCurrent();
+};
+A['rest-add'] = (el) => {
+  const r = S.current?.rest;
+  if (!r) return;
+  const s = +el.dataset.s;
+  r.end += s * 1000;
+  r.total = Math.max(5, r.total + s);
+  if (r.end <= Date.now()) return A['rest-skip']();
+  touchCurrent();
+  restTick();
+};
+const PRESETS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+A['rest-pick'] = async () => {
+  audioUnlock();
+  const r = await ask({
+    title: 'Descanso',
+    text: 'Elige cuánto quieres descansar ahora.',
+    buttons: [...PRESETS.map((p) => ({ label: fmtClock(p) + (p === S.settings.rest ? ' (habitual)' : ''), value: p })), { label: 'Cancelar', value: false }],
+  });
+  if (r) startRest(r);
+};
 
 A['set-add'] = (el) => {
   const ex = findEx(el.dataset.k);
@@ -367,6 +498,7 @@ A['wk-ex-menu'] = async (el) => {
     buttons: [
       { label: 'Ver historial y récords', value: 'hist' },
       { label: ex.showNote || ex.note ? 'Quitar nota de hoy' : 'Añadir nota de hoy', value: 'note' },
+      { label: `Descanso para este ejercicio: ${S.exmeta[ex.exId]?.rest ? fmtClock(S.exmeta[ex.exId].rest) : 'el habitual'}`, value: 'rest' },
       { label: 'Cambiar por otro ejercicio', value: 'swap' },
       ...(idx > 0 ? [{ label: 'Subir', value: 'up' }] : []),
       ...(idx < d.exercises.length - 1 ? [{ label: 'Bajar', value: 'down' }] : []),
@@ -384,6 +516,21 @@ A['wk-ex-menu'] = async (el) => {
     save();
     paintCard(ex.k);
     if (ex.showNote) document.getElementById('note-' + ex.k)?.focus();
+    return;
+  }
+  if (r === 'rest') {
+    const v = await ask({
+      title: `Descanso en ${e.n}`,
+      text: 'Se usará cada vez que completes una serie de este ejercicio.',
+      buttons: [
+        { label: `Usar el habitual (${fmtClock(S.settings.rest)})`, value: 'def' },
+        ...PRESETS.map((p) => ({ label: fmtClock(p), value: p, kind: S.exmeta[ex.exId]?.rest === p ? 'primary' : '' })),
+        { label: 'Cancelar', value: false },
+      ],
+    });
+    if (!v) return;
+    setExMeta(ex.exId, { rest: v === 'def' ? null : v });
+    paintCard(ex.k);
     return;
   }
   if (r === 'swap')
@@ -472,22 +619,26 @@ A['wk-finish'] = async () => {
     if (!ok) return;
   }
   const w = clean({ ...d, end: Date.now() }, { keepUndone });
+  // Estructura planificada (series en pantalla, hechas o no) para comparar con la rutina
+  const plan = d.exercises.map((ex) => ({ exId: ex.exId, sets: ex.sets.filter((s) => s.type !== 'w').length || 1, reps: ex.target || '' }));
   if (!w.exercises.length) {
     const r = await confirmDanger('No hay series registradas', 'Este entreno no tiene ninguna serie hecha. ¿Quieres descartarlo?', 'Descartar');
     if (r) discardCurrent();
     return;
   }
   saveWorkout(w);
+  stopRest();
   setCurrent(null);
   onFinish(w);
   closeSheet('wk', true);
   nav.render();
-  showSummary(w);
+  showSummary(w, plan);
 };
 let onFinish = () => {};
 export const setOnFinish = (fn) => (onFinish = fn);
 
 function discardCurrent() {
+  stopRest();
   setCurrent(null);
   onFinish(null);
   closeSheet('wk', true);
@@ -535,10 +686,22 @@ A['wk-delete'] = async () => {
   });
 };
 
+function prList(w) {
+  const prs = workoutPRs(w.id);
+  if (!prs.length) return '';
+  return `<section class="sum-prs"><h3>${ico('trophy')} ${prs.length === 1 ? 'Nuevo récord' : `${prs.length} nuevos récords`}</h3><ul>${prs
+    .map((p) => {
+      const e = exById(p.exId);
+      const st = w.exercises.find((x) => x.exId === p.exId)?.sets[p.i];
+      return `<li><strong>${esc(e.n)}</strong><span>${esc(st ? setText(st, e.k) : '')} · ${esc(p.kinds.map((k) => PR_LABEL[k]).join(', '))}</span></li>`;
+    })
+    .join('')}</ul></section>`;
+}
+
 // Resumen al terminar
 let summaryExtra = () => '';
 export const setSummaryExtra = (fn) => (summaryExtra = fn);
-function showSummary(w) {
+function showSummary(w, plan = null) {
   const st = workoutStats(w);
   openSheet({
     id: 'sum',
@@ -551,7 +714,8 @@ function showSummary(w) {
         <div class="stat"><b>${volTxt(st.vol)}</b><span>Volumen</span></div>
         <div class="stat"><b>${st.sets}</b><span>Series</span></div>
       </div>
-      ${summaryExtra(w)}
+      ${prList(w)}
+      ${summaryExtra(w, plan)}
       <ul class="sum-list">${w.exercises
         .map((ex) => {
           const e = exById(ex.exId);
@@ -561,6 +725,7 @@ function showSummary(w) {
     </div>`,
     foot: () => `<button class="btn primary block" data-act="sheet-close">Hecho</button>`,
   });
+  if (workoutPRs(w.id).length) vibrate([60, 80, 60, 80, 200]);
 }
 
 // ---------------------------------------------------------------- Selector de ejercicios

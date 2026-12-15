@@ -13,6 +13,9 @@ export const nav = {
   mini: () => {},
 };
 
+// Funciones que se ejecutan cada segundo (reloj del entreno, descanso…)
+export const tickers = [];
+
 // Vuelve a pintar algo manteniendo el foco y la selección del campo activo.
 export function keepFocus(fn) {
   const a = document.activeElement;

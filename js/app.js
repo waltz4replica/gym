@@ -1,5 +1,5 @@
 // Arranque de la app, navegación por pestañas y delegación de eventos.
-import { A, I, C, nav } from './actions.js';
+import { A, I, C, nav, tickers } from './actions.js';
 import { S, hydrate } from './state.js';
 import { initStore, Store } from './store.js';
 import { ico, toast, closeSheet, isOpen, topSheet } from './ui.js';
@@ -8,7 +8,8 @@ import { renderHome } from './views/home.js';
 import { renderHistory, openWorkout } from './views/history.js';
 import { renderExercises, openExercise } from './views/exercises.js';
 import { renderProgress } from './views/progress.js';
-import { openLive } from './views/workout.js';
+import { openLive, startWorkout, resumeRest } from './views/workout.js';
+import './views/routines.js';
 
 const TABS = [
   { id: 'home', label: 'Inicio', icon: 'home', render: renderHome },
@@ -153,8 +154,6 @@ function report(e) {
 }
 
 // Reloj: actualiza los contadores visibles cada segundo
-const tickers = [];
-export const onTick = (fn) => tickers.push(fn);
 function tick() {
   if (S.current) {
     const t = fmtClock((Date.now() - S.current.start) / 1000);
@@ -198,8 +197,15 @@ async function boot() {
   if (Store.note) toast(Store.note, { ms: 6000 });
   setInterval(tick, 1000);
   boot.done = true;
-  // Si había un entreno en curso, se puede retomar desde la barra flotante
-  if (S.current && new URLSearchParams(location.search).has('live')) openLive();
+  resumeRest();
+  // Atajo del icono de la app: empezar (o continuar) un entreno
+  if (new URLSearchParams(location.search).has('live')) {
+    try {
+      history.replaceState(history.state, '', location.pathname + location.hash);
+    } catch {}
+    if (S.current) openLive();
+    else startWorkout();
+  }
 }
 
 // Abrir fichas desde otras partes
