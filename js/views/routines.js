@@ -2,7 +2,7 @@
 import { A, I, nav, keepFocus } from '../actions.js';
 import { S, exById, saveRoutine, deleteRoutine, routinesSorted, newId } from '../state.js';
 import { TEMPLATES } from '../exercises.js';
-import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger, ask } from '../ui.js';
+import { ico, openSheet, closeSheet, refreshSheet, isOpen, toast, confirmDanger, ask, plateArt } from '../ui.js';
 import { esc, relDay } from '../util.js';
 import { startWorkout, openPicker, newEx, setSummaryExtra, fixSupersets } from './workout.js';
 import { homeSections, heroHooks } from './home.js';
@@ -35,6 +35,7 @@ heroHooks.push(() => {
   const sets = r.exercises.reduce((a, x) => a + (x.sets || 0), 0);
   return `<div class="hero">
     <button class="start-card" data-act="rt-start" data-id="${esc(r.id)}">
+      ${plateArt('', '25 KG')}
       <span class="start-ico">${ico('play')}</span>
       <span><span class="hero-k">${S.routines.length > 1 ? 'Toca hoy' : 'Tu rutina'}</span><strong>${esc(r.name)}</strong><span>${r.exercises.length} ejercicios · ${sets} series${mins ? ` · unos ${mins} min` : ''}</span></span>
     </button>
@@ -234,7 +235,7 @@ A['rt-templates'] = () =>
         <h3>${esc(g.group)}</h3><p class="muted">${esc(g.desc)}</p>
         ${g.routines
           .map(
-            (r) => `<div class="tpl-r"><strong>${esc(r.name)}</strong><span>${r.exercises.map((x) => `${esc(exById(x.exId).n)} ${x.sets}×${esc(x.reps)}`).join(' · ')}</span></div>`
+            (r) => `<div class="tpl-r"><strong>${esc(r.name)}</strong><span>${r.exercises.map((x) => `${esc(exById(x.exId).n)} ${x.sets}×${esc(x.reps).replace(/ /g, '\u00a0')}`).join(' · ')}</span></div>`
           )
           .join('')}
         <button class="btn soft block" data-act="tpl-add" data-g="${gi}">${ico('plus')} Añadir ${g.routines.length === 1 ? 'rutina' : `estas ${g.routines.length} rutinas`}</button>

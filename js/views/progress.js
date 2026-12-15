@@ -67,7 +67,7 @@ export function renderProgress() {
     <div class="seg period" role="tablist">${PERIODS.map(([k, l]) => `<button class="${st.p === k ? 'on' : ''}" data-act="pg-p" data-p="${k}">${l}</button>`).join('')}</div>
     <div class="stat-row four">
       <div class="stat"><b>${cur.n}${delta(cur.n, prev?.n)}</b><span>Entrenos</span></div>
-      <div class="stat"><b>${volTxt(cur.vol)}${delta(toUnit(cur.vol, unit()), prev ? toUnit(prev.vol, unit()) : null, compact)}</b><span>Volumen</span></div>
+      <div class="stat"><b>${volTxt(cur.vol)}${delta(cur.vol, prev?.vol, volTxt)}</b><span>Volumen</span></div>
       <div class="stat"><b>${cur.sets}${delta(cur.sets, prev?.sets)}</b><span>Series</span></div>
       <div class="stat"><b>${fmtDur(cur.dur)}</b><span>Tiempo entrenando</span></div>
     </div>

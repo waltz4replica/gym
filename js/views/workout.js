@@ -2,7 +2,7 @@
 import { A, I, C, nav, keepFocus, tickers } from '../actions.js';
 import { S, exById, allExercises, saveWorkout, deleteWorkout, setCurrent, touchCurrent, lastSession, exHistory, newId, workoutStats, livePRs, workoutPRs, setExMeta, isWork, PR_LABEL } from '../state.js';
 import { MUSCLES } from '../exercises.js';
-import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, setText, volTxt, vibrate, audioUnlock, beep, sheetEl } from '../ui.js';
+import { ico, openSheet, closeSheet, refreshSheet, isOpen, ask, confirmDanger, toast, unit, wInput, setShort, setText, volTxt, vibrate, audioUnlock, beep, sheetEl, plateArt, hideToast } from '../ui.js';
 import { esc, parseNum, parseClock, fromUnit, fmtClock, fmtDur, norm, dateStr, parseDate } from '../util.js';
 
 // Borrador en edición cuando no es el entreno en curso
@@ -132,7 +132,7 @@ function renderBody() {
   return `<div class="wk">
     <input id="wk-name" class="wk-name" value="${esc(d.name)}" data-in="wk-name" maxlength="60" aria-label="Nombre del entreno" autocomplete="off">
     ${top}
-    <div class="wk-list">${d.exercises.map((ex, i) => card(d, ex, i)).join('') || `<div class="wk-empty">${ico('dumbbell', 'empty-ico')}<p>Añade tu primer ejercicio para empezar a registrar series.</p></div>`}</div>
+    <div class="wk-list">${d.exercises.map((ex, i) => card(d, ex, i)).join('') || `<div class="wk-empty">${plateArt('ghost')}<p>Añade tu primer ejercicio para empezar a registrar series.</p></div>`}</div>
     <button class="btn block soft" data-act="wk-add-ex">${ico('plus')} Añadir ejercicio</button>
     <label class="wk-notes-l">Notas del entreno<textarea id="wk-notes" class="field" rows="2" data-in="wk-notes" placeholder="Cómo te has sentido, molestias, etc.">${esc(d.notes || '')}</textarea></label>
     ${
@@ -848,12 +848,14 @@ function prList(w) {
 const summaryExtras = [];
 export const setSummaryExtra = (fn) => summaryExtras.push(fn);
 function showSummary(w, plan = null) {
+  hideToast();
   const st = workoutStats(w);
   openSheet({
     id: 'sum',
     title: '¡Entreno completado!',
     cls: 'sum-sheet',
     body: () => `<div class="sum">
+      <div class="sum-hero">${plateArt(workoutPRs(w.id).length ? 'yellow' : 'green', workoutPRs(w.id).length ? 'RÉCORD' : 'HECHO')}</div>
       <p class="sum-name">${esc(w.name)}</p>
       <div class="stat-row">
         <div class="stat"><b>${fmtDur(st.dur)}</b><span>Duración</span></div>

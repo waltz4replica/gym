@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="0" fill="#2f6df6"/>
-  <circle cx="256" cy="256" r="160" fill="#ffffff"/>
-  <circle cx="256" cy="256" r="118" fill="none" stroke="#2f6df6" stroke-width="10" opacity=".35"/>
-  <circle cx="256" cy="256" r="34" fill="#2f6df6"/>
+  <defs>
+    <radialGradient id="s" cx="38%" cy="34%" r="78%"><stop offset="0" stop-color="#f6f7f9"/><stop offset=".55" stop-color="#bcc1c8"/><stop offset="1" stop-color="#737a83"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#121214"/>
+  <g transform="translate(256 256) scale(.78)">
+    <circle r="196" fill="#9e0f19"/>
+    <circle r="176" fill="#e01e2b"/>
+    <circle r="164" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="5"/>
+    <circle r="98" fill="none" stroke="#000000" stroke-opacity=".18" stroke-width="13"/>
+    <circle r="62" fill="url(#s)" stroke="#000000" stroke-opacity=".28" stroke-width="4"/>
+    <circle r="26" fill="#1a0306"/>
+  </g>
 </svg>

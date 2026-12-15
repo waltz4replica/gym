@@ -1,7 +1,7 @@
 // Pestaña Inicio: entreno en curso, semana actual y últimos entrenos.
 import { A } from '../actions.js';
 import { S, weeksMap, workoutStats, trainedDays } from '../state.js';
-import { ico, volTxt } from '../ui.js';
+import { ico, volTxt, plateArt } from '../ui.js';
 import { esc, cap, fmtDay, fmtClock, dateStr, weekStart, addDays, weekKey } from '../util.js';
 import { startWorkout, openLive } from './workout.js';
 import { workoutCard, showDay } from './history.js';
@@ -15,6 +15,7 @@ export function renderHome() {
   const c = S.current;
   const hero = c
     ? `<button class="live-card" data-act="wk-resume">
+        ${plateArt('', '25 KG')}
         <span class="live-l"><span class="wk-live-dot"></span> Entreno en curso</span>
         <strong>${esc(c.name)}</strong>
         <span class="live-m"><span class="wk-elapsed">${fmtClock((Date.now() - c.start) / 1000)}</span> · ${c.exercises.length} ${c.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
@@ -22,6 +23,7 @@ export function renderHome() {
       </button>`
     : heroHooks.map((f) => f()).find(Boolean) ||
       `<button class="start-card" data-act="wk-start">
+        ${plateArt('', '25 KG')}
         <span class="start-ico">${ico('play')}</span>
         <span><strong>Empezar entreno</strong><span>Entreno libre: añade ejercicios sobre la marcha</span></span>
       </button>`;

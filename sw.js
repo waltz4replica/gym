@@ -1,5 +1,5 @@
 // Service worker: guarda la app para que funcione sin conexión.
-const VERSION = 'hierro-v1';
+const VERSION = 'hierro-v2';
 const SHELL = [
   './',
   'index.html',

@@ -47,7 +47,8 @@ export function barbellSvg(side) {
       const { h, w } = plateSize(p);
       const c = plateColor(p);
       const light = ['#f1f1f1', '#f2b705', '#a7adb5'].includes(c);
-      return `<span class="plate" style="--c:${c};--h:${h}%;--w:${w}px;color:${light ? '#14161a' : '#fff'}"><b>${num(p, 2)}</b></span>`;
+      const big = p >= (isLb() ? 10 : 5);
+      return `<span class="plate" style="--c:${c};--h:${h}%;--w:${w}px;color:${light ? '#14161a' : '#fff'}" title="${num(p, 2)}">${big ? `<b>${num(p, 2)}</b>` : ''}</span>`;
     })
     .join('');
   return `<div class="barbell" aria-hidden="true"><span class="bb-shaft"></span><span class="bb-collar"></span>${plates}<span class="bb-sleeve"></span></div>`;

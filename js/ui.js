@@ -48,6 +48,26 @@ const P = {
 export const ico = (name, cls = '') =>
   `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 
+// ---------------------------------------------------------------- Disco dibujado
+// Disco olímpico visto de frente; cls elige el color (rojo por defecto, blue, yellow, green, ghost)
+let paN = 0;
+export function plateArt(cls = '', label = '') {
+  const id = 'pa' + ++paN;
+  return `<svg class="plate-art ${cls}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="${id}g" cx="38%" cy="34%" r="78%"><stop offset="0" stop-color="#f6f7f9"/><stop offset=".55" stop-color="#bcc1c8"/><stop offset="1" stop-color="#737a83"/></radialGradient>
+      <path id="${id}t" d="M30,100 a70,70 0 1,1 140,0"/>
+    </defs>
+    <circle cx="100" cy="100" r="99" class="pa-rim"/>
+    <circle cx="100" cy="100" r="89" class="pa-face"/>
+    <circle cx="100" cy="100" r="83" class="pa-ring"/>
+    <circle cx="100" cy="100" r="49" class="pa-groove"/>
+    ${label ? `<text class="pa-txt"><textPath href="#${id}t" startOffset="50%" text-anchor="middle">${label}</textPath></text>` : ''}
+    <circle cx="100" cy="100" r="31" fill="url(#${id}g)" stroke="rgba(0,0,0,.28)" stroke-width="2"/>
+    <circle cx="100" cy="100" r="13" class="pa-hole"/>
+  </svg>`;
+}
+
 // ---------------------------------------------------------------- Formato con unidades
 export const unit = () => S.settings.unit || 'kg';
 // kg internos -> número en la unidad elegida (redondeado)
@@ -280,6 +300,11 @@ export function toast(msg, opts = {}) {
     opts.onAction?.();
   };
   toastTimer = setTimeout(() => el.classList.remove('show'), opts.ms || (opts.action ? 6000 : 2600));
+}
+
+export function hideToast() {
+  clearTimeout(toastTimer);
+  document.getElementById('toast')?.classList.remove('show');
 }
 
 // ---------------------------------------------------------------- Varios
