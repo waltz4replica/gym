@@ -361,5 +361,22 @@ export function weekStreak() {
   return n;
 }
 
+// Mejor racha histórica de semanas cumpliendo el objetivo
+export function bestStreak() {
+  const goal = Math.max(1, S.settings.goal || 1);
+  if (!S.workouts.length) return 0;
+  const weeks = weeksMap();
+  const first = new Date(S.workouts[S.workouts.length - 1].start);
+  let d = new Date();
+  let best = 0,
+    run = 0;
+  while (weekKey(d) >= weekKey(first)) {
+    if ((weeks.get(weekKey(d)) || []).length >= goal) best = Math.max(best, ++run);
+    else run = 0;
+    d.setDate(d.getDate() - 7);
+  }
+  return best;
+}
+
 export const newId = uid;
 export { parseDate };

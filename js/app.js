@@ -7,7 +7,7 @@ import { esc, fmtClock } from './util.js';
 import { renderHome } from './views/home.js';
 import { renderHistory, openWorkout } from './views/history.js';
 import { renderExercises, openExercise } from './views/exercises.js';
-import { renderProgress } from './views/progress.js';
+import { renderProgress, afterProgress } from './views/progress.js';
 import { openLive, startWorkout, resumeRest } from './views/workout.js';
 import './views/routines.js';
 
@@ -63,6 +63,9 @@ function renderMini() {
 }
 
 nav.render = render;
+nav.after = (tab) => {
+  if (tab === 'progress') requestAnimationFrame(afterProgress);
+};
 nav.go = go;
 nav.mini = renderMini;
 

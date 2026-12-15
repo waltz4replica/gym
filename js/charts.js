@@ -138,6 +138,7 @@ function draw(el) {
 export function bars(items, { fmt = (v) => String(v), h = 140, goal = null } = {}) {
   const max = Math.max(1, ...items.map((i) => i.value), goal || 0);
   const pct = (v) => ((v / max) * 100).toFixed(1);
+  const top = Math.max(...items.map((i) => i.value));
   return `<div class="bars" style="--h:${h}px">
     <div class="bars-area">
       ${goal ? `<div class="bars-goal" style="bottom:${pct(goal)}%"><span>${esc(fmt(goal))}</span></div>` : ''}
@@ -145,7 +146,7 @@ export function bars(items, { fmt = (v) => String(v), h = 140, goal = null } = {
         .map(
           (i) =>
             `<div class="bar-col ${i.hl ? 'hl' : ''}" title="${esc(i.title || '')}"><div class="bar-fill ${i.value ? '' : 'zero'}" style="height:${pct(i.value)}%">${
-              i.value ? `<span class="bar-v">${esc(fmt(i.value))}</span>` : ''
+              i.value && (items.length <= 8 || i.hl || i.value === top) ? `<span class="bar-v">${esc(fmt(i.value))}</span>` : ''
             }</div></div>`
         )
         .join('')}
