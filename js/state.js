@@ -161,15 +161,25 @@ const okId = (id) => typeof id === 'string' && /^[A-Za-z0-9_\-.~:@+]{1,120}$/.te
 export function importData(data, mode = 'merge') {
   const counts = {};
   if (mode === 'replace') wipeLists();
+  // Un identificador que no se puede guardar se cambia por uno nuevo, y con él sus referencias
+  const re = {};
+  for (const k of Object.keys(LISTS))
+    for (const it of Array.isArray(data[k]) ? data[k] : [])
+      if (it && typeof it === 'object' && it.id != null && !okId(it.id)) (re[k] || (re[k] = new Map())).set(it.id, uid());
+  const fix = (k, id) => re[k]?.get(id) ?? id;
   for (const k of Object.keys(LISTS)) {
     const arr = Array.isArray(data[k]) ? data[k] : [];
     let n = 0;
-    for (const item of arr) {
-      if (!item || typeof item !== 'object' || !okId(item.id)) continue;
-      if (k === 'workouts' && (!Array.isArray(item.exercises) || !Number.isFinite(item.start))) continue;
-      if (k === 'routines' && !Array.isArray(item.exercises)) continue;
-      if (k === 'exercises' && !item.n) continue;
-      if (k === 'body' && !item.date) continue;
+    for (const raw of arr) {
+      if (!raw || typeof raw !== 'object' || raw.id == null) continue;
+      if (k === 'workouts' && (!Array.isArray(raw.exercises) || !Number.isFinite(raw.start))) continue;
+      if (k === 'routines' && !Array.isArray(raw.exercises)) continue;
+      if (k === 'exercises' && !raw.n) continue;
+      if (k === 'body' && !raw.date) continue;
+      const item = { ...raw, id: fix(k, raw.id) };
+      if (!okId(item.id)) continue;
+      if (k === 'workouts' || k === 'routines') item.exercises = raw.exercises.filter((x) => x && typeof x === 'object').map((x) => ({ ...x, exId: fix('exercises', x.exId) }));
+      if (k === 'workouts' && raw.routineId != null) item.routineId = fix('routines', raw.routineId);
       const list = S[k];
       const i = list.findIndex((x) => x.id === item.id);
       if (i >= 0) list[i] = item;
@@ -184,7 +194,9 @@ export function importData(data, mode = 'merge') {
     Store.meta('settings', S.settings);
   }
   if (data.exmeta && typeof data.exmeta === 'object') {
-    S.exmeta = mode === 'replace' ? { ...data.exmeta } : { ...S.exmeta, ...data.exmeta };
+    const em = {};
+    for (const [id, v] of Object.entries(data.exmeta)) if (v && typeof v === 'object') em[fix('exercises', id)] = v;
+    S.exmeta = mode === 'replace' ? em : { ...S.exmeta, ...em };
     Store.meta('exmeta', S.exmeta);
   }
   sortWorkouts();
