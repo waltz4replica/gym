@@ -5,7 +5,7 @@ import { S, exById, exBests, exHistory, isWork, setExMeta } from '../state.js';
 import { ico, ask, toast, refreshSheet, unit, W, wInput } from '../ui.js';
 import { esc, parseNum, fromUnit, toUnit } from '../util.js';
 import { progressSections } from './progress.js';
-import { setSummaryExtra } from './workout.js';
+import { setSummaryExtra, setDoneHooks } from './workout.js';
 
 export const goalOf = (id) => {
   const g = S.exmeta[id]?.goal;
@@ -108,4 +108,17 @@ setSummaryExtra((w) => {
   return `<section class="sum-ach">${hits
     .map((h) => `<div class="ach-i on"><span class="ach-ico">${ico('target')}</span><strong>¡Objetivo cumplido!</strong><span>${esc(exById(h.id).n)}: ${W(h.g)}</span></div>`)
     .join('')}</section>`;
+});
+
+// En directo: la primera serie que alcanza el objetivo
+setDoneHooks.push((ex, i, d) => {
+  const g = goalOf(ex.exId);
+  const s = ex.sets[i];
+  if (!g || !s || s.type === 'w' || (s.w || 0) < g) return '';
+  for (const x of d.exercises)
+    if (x.exId === ex.exId) for (const o of x.sets) if (o !== s && o.done && o.type !== 'w' && (o.w || 0) >= g) return '';
+  const before = exHistory(ex.exId)
+    .filter((h) => h.w.id !== d.id && h.w.start < d.start)
+    .reduce((m, h) => Math.max(m, topWeight(h.sets)), 0);
+  return before < g ? `¡Objetivo cumplido! ${W(g)} en ${exById(ex.exId).n}` : '';
 });

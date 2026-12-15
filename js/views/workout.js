@@ -394,11 +394,18 @@ A['set-done'] = (el) => {
   paintCard(ex.k);
 };
 
-// Al completar una serie: aviso de récord y descanso automático
+// Avisos extra al completar una serie (p. ej. objetivos): cada uno devuelve un texto o ''
+export const setDoneHooks = [];
+
+// Al completar una serie: aviso de objetivo o récord y descanso automático
 function onSetDone(ex, i) {
   const d = draft();
   const pr = livePRs({ ...d, exercises: [ex] }).filter((p) => p.i === i);
-  if (pr.length) {
+  const msg = setDoneHooks.map((f) => f(ex, i, d)).find(Boolean);
+  if (msg) {
+    vibrate([60, 40, 60, 40, 200]);
+    toast(msg, { ms: 4000 });
+  } else if (pr.length) {
     vibrate([40, 60, 40, 60, 120]);
     toast(`¡Nuevo récord! ${pr.map((p) => PR_LABEL[p.key]).join(' y ')} en ${exById(ex.exId).n}`, { ms: 3500 });
   }
