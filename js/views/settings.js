@@ -36,7 +36,7 @@ function body() {
   const plates = lb ? st.platesLb : st.platesKg;
   const all = lb ? LB_PLATES : KG_PLATES;
   const local = Store.mode === 'cloud' ? Store.readLocal() : null;
-  const localN = local?.workouts?.length || 0;
+  const localN = local && localSig(local) !== migratedSig() ? local.workouts?.length || 0 : 0;
   return `<div class="settings">
     <section class="set-g"><h3>Entreno</h3>
       <div class="set-line"><span><strong>Unidad de peso</strong></span><div class="seg mini-seg"><button class="${!lb ? 'on' : ''}" data-act="st-unit" data-u="kg">kg</button><button class="${lb ? 'on' : ''}" data-act="st-unit" data-u="lb">lb</button></div></div>
@@ -216,10 +216,24 @@ A['paste-go'] = () => {
   closeSheet('paste', true);
   doImport(t);
 };
+// Datos del navegador ya pasados a la cuenta: se recuerda una firma para no volver a ofrecerlo
+const MIG_KEY = 'hierro:migrated';
+const localSig = (d) => [d.workouts?.length || 0, (d.workouts || []).reduce((m, w) => Math.max(m, w.start || 0), 0), d.routines?.length || 0, d.body?.length || 0].join(':');
+const migratedSig = () => {
+  try {
+    return localStorage.getItem(MIG_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+
 A['st-migrate'] = async () => {
   const local = Store.readLocal();
   if (!local) return;
   const c = importData(local, 'merge');
+  try {
+    localStorage.setItem(MIG_KEY, localSig(local));
+  } catch {}
   repaint();
   nav.render();
   toast(`${pl(c.workouts, 'entreno')} ${c.workouts === 1 ? 'pasado' : 'pasados'} a tu cuenta`);
